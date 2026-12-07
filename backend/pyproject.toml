@@ -3,20 +3,20 @@ name = "tradingjournal-backend"
 version = "0.3.3"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.165.0",
-  "uvicorn[standard]>=0.54.0",
+  "fastapi>=0.165.1",
+  "uvicorn[standard]>=0.55.0",
   "sqlalchemy>=2.1.9",
   "psycopg[binary]>=3.3.9",
   "alembic>=1.20.1",
   "pydantic>=2.14.4",
-  "pydantic-settings>=2.16.3",
+  "pydantic-settings>=2.16.4",
   "PyJWT>=2.15.1",
-  "passlib[bcrypt]>=1.9.5",
+  "passlib[bcrypt]>=1.9.6",
   "email-validator>=2.4.0",
   "python-multipart>=0.0.34",
   "apscheduler>=3.11.3",
   "yfinance>=1.8.0",
-  "cryptography>=50.0.2"
+  "cryptography>=51.0.1"
 ]
 
 [project.optional-dependencies]
