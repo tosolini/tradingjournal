@@ -14,5 +14,6 @@ PROGRESS.md
 requisites.md
 opencode.json
 *.tsbuildinfo
-.gemini
+.gemini/
+.devcontainer/
 .venv
