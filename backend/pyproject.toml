@@ -3,8 +3,8 @@ name = "tradingjournal-backend"
 version = "0.3.3"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.165.0",
-  "uvicorn[standard]>=0.54.0",
+  "fastapi>=0.165.1",
+  "uvicorn[standard]>=0.55.0",
   "sqlalchemy>=2.1.9",
   "psycopg[binary]>=3.3.9",
   "alembic>=1.20.1",
