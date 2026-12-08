@@ -81,10 +81,11 @@ const GLOBAL_HOLIDAYS: Array<[number, number]> = [
 ];
 
 /**
- * Return true if the given date (in the specified timezone) is a
+ * Return true if the given date (in the exchange's timezone) is a
  * weekend (Sat/Sun) or a known global holiday.
+ * Exchanges with 23/5 extended hours open on Sunday evening (e.g. 21:00 ET).
  */
-function isHolidayOrWeekend(tz: string): boolean {
+function isHolidayOrWeekend(tz: string, allowSundayOpen = false): boolean {
   const now = new Date();
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
@@ -94,10 +95,33 @@ function isHolidayOrWeekend(tz: string): boolean {
   });
   const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]));
   const weekday = parts.weekday; // "Sat" | "Sun" | ...
-  if (weekday === "Sat" || weekday === "Sun") return true;
+  if (weekday === "Sat") return true;
+  if (weekday === "Sun" && !allowSundayOpen) return true;
   const month = Number(parts.month);
   const day = Number(parts.day);
   return GLOBAL_HOLIDAYS.some(([m, d]) => m === month && d === day);
+}
+
+function computeSessionWindow(
+  openHHMM: string,
+  closeHHMM: string,
+  srcTz: string,
+  dstTz: string,
+  nowMin: number,
+): { startRel: number; endRel: number } {
+  const openMin = convertTz(openHHMM, srcTz, dstTz);
+  let closeMin = convertTz(closeHHMM, srcTz, dstTz);
+  // Handle sessions that cross midnight: if close <= open, push close by 1440
+  if (closeMin <= openMin) closeMin += WINDOW_MINUTES;
+
+  let startRel = openMin - nowMin;
+  let endRel = closeMin - nowMin;
+  // Bring into window: if session ended before now, shift forward by 1440
+  if (endRel <= 0) {
+    startRel += WINDOW_MINUTES;
+    endRel += WINDOW_MINUTES;
+  }
+  return { startRel, endRel };
 }
 
 
@@ -107,7 +131,10 @@ type MarketBar = {
   startRel: number;
   /** end minutes relative to window zero, may be > 1440 for multi-day */
   endRel: number;
+  extStartRel: number | null;
+  extEndRel: number | null;
   isOpen: boolean;
+  isExtendedOpen: boolean;
   opensIn: number | null; // minutes until open (if upcoming within 24h)
   isTodayClosed: boolean; // weekend or global holiday
 };
@@ -121,10 +148,78 @@ interface MarketGanttProps {
 
 const WINDOW_MINUTES = 24 * 60;
 const FALLBACK_TZ = "Europe/Rome"; // Directa seed times are in CET/CEST
+const GROUP_TOLERANCE_MIN = 5;
+
+type MarketGroup = {
+  id: string;
+  label: string;
+  items: MarketBar[];
+  startRel: number;
+  endRel: number;
+  extStartRel: number | null;
+  extEndRel: number | null;
+  isOpen: boolean;
+  isExtendedOpen: boolean;
+  opensIn: number | null;
+  isTodayClosed: boolean;
+};
+
+function canJoinGroup(a: MarketBar, b: MarketBar): boolean {
+  if (a.isTodayClosed !== b.isTodayClosed) return false;
+  if (Math.abs(a.startRel - b.startRel) > GROUP_TOLERANCE_MIN) return false;
+  if (Math.abs(a.endRel - b.endRel) > GROUP_TOLERANCE_MIN) return false;
+  if ((a.extStartRel === null) !== (b.extStartRel === null)) return false;
+  if (a.extStartRel !== null && b.extStartRel !== null) {
+    if (Math.abs(a.extStartRel - b.extStartRel) > GROUP_TOLERANCE_MIN) return false;
+    if (Math.abs((a.extEndRel ?? 0) - (b.extEndRel ?? 0)) > GROUP_TOLERANCE_MIN) return false;
+  }
+  return true;
+}
+
+function buildGroupLabel(items: MarketBar[]): string {
+  if (items.length === 1) return items[0].exchange.name;
+  if (items.length === 2) return `${items[0].exchange.name} · ${items[1].exchange.name}`;
+  return `${items[0].exchange.name} +${items.length - 1}`;
+}
+
+function groupMarketBars(bars: MarketBar[]): MarketGroup[] {
+  const clusters: MarketBar[][] = [];
+  for (const bar of bars) {
+    const match = clusters.find((cluster) => canJoinGroup(cluster[0], bar));
+    if (match) {
+      match.push(bar);
+    } else {
+      clusters.push([bar]);
+    }
+  }
+  return clusters.map((items) => {
+    const first = items[0];
+    const startRel = Math.min(...items.map((i) => i.startRel));
+    const endRel = Math.max(...items.map((i) => i.endRel));
+    const hasExt = first.extStartRel !== null;
+    const extStartRel = hasExt ? Math.min(...items.map((i) => i.extStartRel!)) : null;
+    const extEndRel = hasExt ? Math.max(...items.map((i) => i.extEndRel!)) : null;
+    return {
+      id: items.map((i) => i.exchange.id).join("-"),
+      label: buildGroupLabel(items),
+      items,
+      startRel,
+      endRel,
+      extStartRel,
+      extEndRel,
+      isOpen: items.some((i) => i.isOpen),
+      isExtendedOpen: items.some((i) => i.isExtendedOpen),
+      opensIn: first.opensIn,
+      isTodayClosed: items.every((i) => i.isTodayClosed),
+    };
+  });
+}
 
 export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
   const { t } = useTranslation();
   const [tick, setTick] = useState(0);
+  const [grouped, setGrouped] = useState(true);
+  const [selectedGroup, setSelectedGroup] = useState<MarketGroup | null>(null);
 
   // Refresh every minute so the "now" line and open status update
   useEffect(() => {
@@ -139,38 +234,74 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
       .filter((e) => e.open_time && e.close_time)
       .map((e) => {
         const srcTz = e.timezone || FALLBACK_TZ;
+        const hasExtended = Boolean(e.extended_open_time && e.extended_close_time);
 
-        // Check if today is a holiday/weekend for this exchange
-        const isTodayClosed = e.closed_on_weekends && isHolidayOrWeekend(userTimezone);
+        // Check if today is a holiday/weekend in the exchange's own timezone
+        const isTodayClosed = e.closed_on_weekends && isHolidayOrWeekend(srcTz, hasExtended);
 
-        let openMin = convertTz(e.open_time!, srcTz, userTimezone);
-        let closeMin = convertTz(e.close_time!, srcTz, userTimezone);
+        const { startRel, endRel } = computeSessionWindow(
+          e.open_time!,
+          e.close_time!,
+          srcTz,
+          userTimezone,
+          nowMin,
+        );
 
-        // Handle sessions that cross midnight: if close <= open, push close by 1440
-        if (closeMin <= openMin) closeMin += WINDOW_MINUTES;
-
-        // Relative to "now" (window origin)
-        let startRel = openMin - nowMin;
-        let endRel = closeMin - nowMin;
-
-        // Bring into window: if session ended before now, shift forward by 1440
-        if (endRel <= 0) {
-          startRel += WINDOW_MINUTES;
-          endRel += WINDOW_MINUTES;
+        let extStartRel: number | null = null;
+        let extEndRel: number | null = null;
+        if (hasExtended) {
+          const ext = computeSessionWindow(
+            e.extended_open_time!,
+            e.extended_close_time!,
+            srcTz,
+            userTimezone,
+            nowMin,
+          );
+          extStartRel = ext.startRel;
+          extEndRel = ext.endRel;
         }
 
         const isOpen = !isTodayClosed && startRel <= 0 && endRel > 0;
+        const isExtendedOpen =
+          !isTodayClosed && !isOpen && extStartRel !== null && extEndRel !== null && extStartRel <= 0 && extEndRel > 0;
         const opensIn = !isTodayClosed && !isOpen && startRel > 0 && startRel <= WINDOW_MINUTES ? startRel : null;
 
-        return { exchange: e, startRel, endRel, isOpen, opensIn, isTodayClosed };
+        return {
+          exchange: e,
+          startRel,
+          endRel,
+          extStartRel,
+          extEndRel,
+          isOpen,
+          isExtendedOpen,
+          opensIn,
+          isTodayClosed,
+        };
       })
       .sort((a, b) => {
-        // Open markets first, then by start time
-        if (a.isOpen && !b.isOpen) return -1;
-        if (!a.isOpen && b.isOpen) return 1;
+        // Core open first, then extended open, then by start time
+        if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+        if (a.isExtendedOpen !== b.isExtendedOpen) return a.isExtendedOpen ? -1 : 1;
         return a.startRel - b.startRel;
       });
   }, [exchanges, nowMin, userTimezone, tick]);
+
+  const rows = useMemo<MarketGroup[]>(() => {
+    if (grouped) return groupMarketBars(bars);
+    return bars.map((bar) => ({
+      id: String(bar.exchange.id),
+      label: bar.exchange.name,
+      items: [bar],
+      startRel: bar.startRel,
+      endRel: bar.endRel,
+      extStartRel: bar.extStartRel,
+      extEndRel: bar.extEndRel,
+      isOpen: bar.isOpen,
+      isExtendedOpen: bar.isExtendedOpen,
+      opensIn: bar.opensIn,
+      isTodayClosed: bar.isTodayClosed,
+    }));
+  }, [bars, grouped]);
 
   // Build hour labels: 24 labels starting from the current hour
   const hourLabels = useMemo(() => {
@@ -196,39 +327,52 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
   return (
     <div className="space-y-3">
       {/* Timezone info bar */}
-      <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-600">
-        <span>
-          {t("calendar.markets_tz_label")}:{" "}
-          <span className="font-medium text-slate-200 dark:text-slate-900">{userTimezone}</span>
-        </span>
-        <span className="text-slate-600 dark:text-slate-400">|</span>
-        <span>{t("calendar.markets_now")}:{" "}
-          <span className="font-medium text-teal-400 dark:text-teal-700">
-            {new Intl.DateTimeFormat("default", {
-              timeZone: userTimezone,
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            }).format(new Date())}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-600">
+        <div className="flex flex-wrap items-center gap-3">
+          <span>
+            {t("calendar.markets_tz_label")}:{" "}
+            <span className="font-medium text-slate-200 dark:text-slate-900">{userTimezone}</span>
           </span>
-        </span>
-        <span className="text-slate-600 dark:text-slate-400">|</span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-teal-500/80" />
-          {t("calendar.markets_open")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-sky-500/70" />
-          {t("calendar.markets_upcoming")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-600/80" />
-          {t("calendar.markets_closed")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rose-900/60 border border-rose-700/50" />
-          {t("calendar.markets_holiday")}
-        </span>
+          <span className="text-slate-600 dark:text-slate-400">|</span>
+          <span>{t("calendar.markets_now")}:{" "}
+            <span className="font-medium text-teal-400 dark:text-teal-700">
+              {new Intl.DateTimeFormat("default", {
+                timeZone: userTimezone,
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+              }).format(new Date())}
+            </span>
+          </span>
+          <span className="text-slate-600 dark:text-slate-400">|</span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-teal-500/80" />
+            {t("calendar.markets_open")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-amber-500/35 border border-amber-500/60" />
+            {t("calendar.markets_extended")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-sky-500/70" />
+            {t("calendar.markets_upcoming")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-600/80" />
+            {t("calendar.markets_closed")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rose-900/60 border border-rose-700/50" />
+            {t("calendar.markets_holiday")}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setGrouped((g) => !g)}
+          className="rounded border border-slate-700/80 bg-slate-800/60 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-teal-500/60 hover:text-teal-300 dark:border-slate-300 dark:bg-slate-100 dark:text-slate-700 transition-colors"
+        >
+          {grouped ? t("calendar.markets_view_individual") : t("calendar.markets_view_grouped")}
+        </button>
       </div>
 
       {/* Gantt chart */}
@@ -271,43 +415,74 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
             </div>
           </div>
 
-          {bars.map((bar) => {
-            const clampedStart = Math.max(0, bar.startRel);
-            const clampedEnd = Math.min(WINDOW_MINUTES, bar.endRel);
+          {rows.map((group) => {
+            const clampedStart = Math.max(0, group.startRel);
+            const clampedEnd = Math.min(WINDOW_MINUTES, group.endRel);
             const visible = clampedEnd > clampedStart;
 
-            const color = bar.isTodayClosed
+            const extClampedStart = group.extStartRel !== null ? Math.max(0, group.extStartRel) : 0;
+            const extClampedEnd = group.extEndRel !== null ? Math.min(WINDOW_MINUTES, group.extEndRel) : 0;
+            const extVisible = group.extStartRel !== null && extClampedEnd > extClampedStart;
+
+            const primaryEx = group.items[0].exchange;
+            const tzLabel = primaryEx.timezone || FALLBACK_TZ;
+            const extTitle =
+              primaryEx.extended_open_time && primaryEx.extended_close_time
+                ? ` | 23/5: ${primaryEx.extended_open_time} – ${primaryEx.extended_close_time}`
+                : "";
+            const namesTooltip = group.items.map((i) => i.exchange.name).join(", ");
+            const fullTitle = `${namesTooltip}\n${primaryEx.open_time} – ${primaryEx.close_time}${extTitle} (${tzLabel})`;
+
+            const color = group.isTodayClosed
               ? "bg-rose-900/50 dark:bg-rose-800/40 border border-rose-700/40"
-              : bar.isOpen
+              : group.isOpen
               ? "bg-teal-500/75 dark:bg-teal-600/80"
-              : bar.opensIn !== null && bar.opensIn <= 120
+              : group.opensIn !== null && group.opensIn <= 120
               ? "bg-sky-500/65 dark:bg-sky-600/70"
               : "bg-slate-600/60 dark:bg-slate-400/50";
 
             const opensInLabel =
-              bar.opensIn !== null
-                ? bar.opensIn < 60
-                  ? `${Math.round(bar.opensIn)}min`
-                  : `${(bar.opensIn / 60).toFixed(1).replace(".0", "")}h`
+              group.opensIn !== null
+                ? group.opensIn < 60
+                  ? `${Math.round(group.opensIn)}min`
+                  : `${(group.opensIn / 60).toFixed(1).replace(".0", "")}h`
                 : null;
 
             return (
-              <div key={bar.exchange.id} className="flex items-center gap-0">
-                {/* Exchange label */}
-                <div className="w-44 shrink-0 pr-3 text-right">
-                  <span className="truncate text-xs font-medium text-slate-200 dark:text-slate-900" title={bar.exchange.name}>
-                    {bar.exchange.name}
+              <div
+                key={group.id}
+                onClick={() => setSelectedGroup(group)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter" || ev.key === " ") {
+                    ev.preventDefault();
+                    setSelectedGroup(group);
+                  }
+                }}
+                title={fullTitle}
+                className="group flex cursor-pointer items-center gap-0 rounded-sm hover:bg-slate-800/40 dark:hover:bg-slate-200/50 transition-colors"
+              >
+                {/* Exchange / Group label */}
+                <div className="flex w-44 shrink-0 items-center justify-end gap-1.5 pr-3 text-right">
+                  <span className="truncate text-xs font-medium text-slate-200 group-hover:text-teal-300 dark:text-slate-900 dark:group-hover:text-teal-700">
+                    {group.label}
                   </span>
-                  {bar.exchange.suffix && (
-                    <span className="ml-1 text-[10px] text-slate-500 dark:text-slate-400">
-                      .{bar.exchange.suffix}
+                  {group.items.length === 1 && primaryEx.suffix && (
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      .{primaryEx.suffix}
+                    </span>
+                  )}
+                  {group.items.length > 1 && (
+                    <span className="shrink-0 rounded bg-slate-700/80 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 dark:bg-slate-200 dark:text-teal-800">
+                      {group.items.length}
                     </span>
                   )}
                 </div>
 
                 {/* Bar track */}
                 <div className="relative h-7 flex-1 rounded-sm bg-slate-800/40 dark:bg-slate-200/40">
-                  {bar.isTodayClosed ? (
+                  {group.isTodayClosed ? (
                     // Full-width holiday/weekend bar
                     <div className={`absolute inset-y-0.5 left-0 right-0 rounded ${color} flex items-center`}>
                       <span className="px-2 text-[10px] font-medium text-rose-300/80 dark:text-rose-700/80">
@@ -316,6 +491,21 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
                     </div>
                   ) : (
                     <>
+                      {extVisible && (
+                        <div
+                          className="absolute top-1 h-5 rounded border border-amber-500/50 bg-amber-500/20 dark:bg-amber-400/25 flex items-center overflow-hidden transition-all"
+                          style={{
+                            left: pct(extClampedStart),
+                            width: pct(extClampedEnd - extClampedStart),
+                          }}
+                        >
+                          {group.isExtendedOpen && (
+                            <span className="px-1.5 text-[10px] font-medium text-amber-200 dark:text-amber-900 truncate">
+                              {t("calendar.markets_extended")}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {visible && (
                         <div
                           className={`absolute top-0.5 h-6 rounded ${color} flex items-center overflow-hidden transition-all`}
@@ -323,10 +513,9 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
                             left: pct(clampedStart),
                             width: pct(clampedEnd - clampedStart),
                           }}
-                          title={`${bar.exchange.open_time} – ${bar.exchange.close_time} (${bar.exchange.timezone || FALLBACK_TZ})`}
                         >
                           <span className="px-1.5 text-[10px] font-semibold text-white/90 truncate">
-                            {bar.isOpen
+                            {group.isOpen
                               ? t("calendar.markets_open")
                               : opensInLabel
                               ? `+${opensInLabel}`
@@ -335,7 +524,7 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
                         </div>
                       )}
                       {/* If market continues beyond the 24h window, show an arrow hint */}
-                      {bar.endRel > WINDOW_MINUTES && (
+                      {(group.endRel > WINDOW_MINUTES || (group.extEndRel !== null && group.extEndRel > WINDOW_MINUTES)) && (
                         <div className="absolute right-0 top-0 flex h-7 items-center pr-1 text-[10px] text-slate-400">→</div>
                       )}
                     </>
@@ -346,6 +535,100 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
           })}
         </div>
       </div>
+
+      {/* Group detail modal */}
+      {selectedGroup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setSelectedGroup(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl dark:border-slate-300 dark:bg-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3 dark:border-slate-200">
+              <div>
+                <h3 className="text-base font-semibold text-slate-100 dark:text-slate-900">
+                  {selectedGroup.items.length > 1
+                    ? t("calendar.markets_group_modal_title", { count: selectedGroup.items.length })
+                    : selectedGroup.items[0].exchange.name}
+                </h3>
+                <p className="text-xs text-slate-400 dark:text-slate-600">
+                  {t("calendar.markets_group_modal_subtitle")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedGroup(null)}
+                className="rounded px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200 dark:hover:bg-slate-100 dark:hover:text-slate-900"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="max-h-96 overflow-y-auto">
+              <table className="min-w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-left text-slate-400 dark:border-slate-200 dark:text-slate-600">
+                    <th className="py-2 pr-3">{t("brokers.exchange_name")}</th>
+                    <th className="py-2 pr-3">MIC / {t("brokers.exchange_country")}</th>
+                    <th className="py-2 pr-3">{t("calendar.markets_core_hours")}</th>
+                    <th className="py-2 pr-3">{t("calendar.markets_extended_hours")}</th>
+                    <th className="py-2">{t("calendar.markets_status_col")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedGroup.items.map((item) => {
+                    const ex = item.exchange;
+                    const statusLabel = item.isTodayClosed
+                      ? t("calendar.markets_holiday")
+                      : item.isOpen
+                      ? t("calendar.markets_open")
+                      : item.isExtendedOpen
+                      ? t("calendar.markets_extended")
+                      : t("calendar.markets_closed");
+                    const statusCls = item.isTodayClosed
+                      ? "bg-rose-900/50 text-rose-300 dark:bg-rose-100 dark:text-rose-800"
+                      : item.isOpen
+                      ? "bg-teal-500/20 text-teal-300 dark:bg-teal-100 dark:text-teal-800"
+                      : item.isExtendedOpen
+                      ? "bg-amber-500/20 text-amber-300 dark:bg-amber-100 dark:text-amber-800"
+                      : "bg-slate-800 text-slate-400 dark:bg-slate-200 dark:text-slate-700";
+
+                    return (
+                      <tr key={ex.id} className="border-b border-slate-800/60 dark:border-slate-200/70">
+                        <td className="py-2 pr-3 font-medium text-slate-200 dark:text-slate-900">
+                          {ex.name}
+                          {ex.suffix && (
+                            <span className="ml-1 text-[10px] text-slate-500">.{ex.suffix}</span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-slate-400 dark:text-slate-600">
+                          {[ex.mic, ex.country, ex.currency].filter(Boolean).join(" · ") || "—"}
+                        </td>
+                        <td className="py-2 pr-3 text-slate-300 dark:text-slate-800">
+                          {ex.open_time} – {ex.close_time}
+                          <div className="text-[10px] text-slate-500">{ex.timezone || FALLBACK_TZ}</div>
+                        </td>
+                        <td className="py-2 pr-3 text-amber-300/90 dark:text-amber-700">
+                          {ex.extended_open_time && ex.extended_close_time
+                            ? `${ex.extended_open_time} – ${ex.extended_close_time}`
+                            : "—"}
+                        </td>
+                        <td className="py-2">
+                          <span className={`inline-block rounded px-2 py-0.5 text-[10px] font-semibold ${statusCls}`}>
+                            {statusLabel}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

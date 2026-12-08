@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.4] - 2026-12-08
+
+- US Equity Exchanges 23/5 Extended Trading Hours
+  - Updated `NYSE` and `NASDAQ` in `directa_exchanges.py` and existing database records via idempotent startup sync (`main.py`) and `POST /api/exchanges/seed/directa` to support **23/5** extended trading (`21:00–20:00 ET`, Sunday 21:00 ET – Friday 20:00 ET, daily 1-hour maintenance pause `20:00–21:00 ET`) alongside Core regular hours (`09:30–16:00 ET`).
+  - Added optional `extended_open_time` and `extended_close_time` fields to `Exchange` model, schemas, API endpoints, and `BrokersPage.tsx` market management UI.
+- Unified Market Gantt Chart (`MarketGantt.tsx`)
+  - Added dual-layer bar visualization showing **Core** sessions and **23/5 Extended** sessions on the same timeline row, with exchange-timezone weekend/holiday evaluation (including Sunday 21:00 ET open).
+  - Added intelligent grouping of exchanges sharing the same time window (±5 min tolerance), with count badges, detailed hover tooltips, a clickable detail modal listing all included markets, and a **Group by hours / Detailed view** toggle.
+- Documentation & Version Bump
+  - Updated user guides (`docs/it/calendar.md`, `docs/en/calendar.md`, `docs/it/accounts.md`, `docs/en/accounts.md` and `frontend/src/docs/`) and `README.md`.
+  - Version bump to 0.3.4 (Backend 0.3.4 / Frontend 0.3.4).
+
 ## [0.3.3] - 2026-11-24
 
 - TradingView-Inspired Chart Annotation Studio (`/trades/:id/images`)

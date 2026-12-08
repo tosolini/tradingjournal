@@ -60,20 +60,28 @@ Il Gantt dei mercati mostra in una finestra temporale scorrevole di **24 ore** (
 ![Gantt Mercati Mondiali](/docs/images/calendar/markets-gantt.webp)
 *Diagramma di Gantt in tempo reale con lo stato di apertura e gli orari di contrattazione delle borse mondiali.*
 
-Ogni riga rappresenta un mercato o exchange configurato nei tuoi broker. La barra orizzontale indica la **finestra di contrattazione**:
+Ogni riga rappresenta un mercato o un gruppo di mercati che condividono la stessa finestra temporale. La barra orizzontale indica la **finestra di contrattazione**:
 
 | Colore | Significato |
 |---|---|
-| **Verde (teal)** | Mercato **aperto** in questo momento |
+| **Verde (teal)** | Mercato **aperto** nella sessione regolare (Core) |
+| **Ambra (semitrasparente)** | **Sessione estesa 23/5** (es. NYSE e NASDAQ: `21:00–20:00 ET`, con pausa tecnica `20:00–21:00 ET`) |
+| **Azzurro (sky)** | Mercato **prossimo all'apertura** (entro 2 ore) |
 | **Grigio (slate)** | Mercato **chiuso** in questo momento |
 | **Rosa / rosso** | Mercato **chiuso oggi** (weekend o festività programmata) |
 
 La linea verticale rossa indica l'**ora attuale** nel tuo fuso orario di riferimento.
 
+### Raggruppamento per fascia oraria e Modal di dettaglio
+
+- **Vista unificata**: per evitare righe ridondanti, i mercati con orari equivalenti (±5 minuti) vengono automaticamente raggruppati in un'unica barra con un badge numerico (es. `13` per le borse europee `09:00–17:30 CET` o `2` per `NYSE · NASDAQ`).
+- **Dettaglio al click**: cliccando su qualsiasi barra o etichetta si apre una **finestra di dettaglio** con l'elenco completo delle borse incluse, codice MIC, paese, valuta, orari Core, orari estesi 23/5, fuso orario e stato live.
+- **Toggle vista**: tramite il pulsante **Vista dettagliata / Raggruppa per orario** in alto a destra puoi passare in qualsiasi momento alla visualizzazione espansa per singolo mercato.
+
 ### Fuso orario e Festività
 
 - **Fuso orario**: gli orari vengono sincronizzati in base al fuso orario configurato nel tuo profilo (**Impostazioni → Account → Fuso orario**).
-- **Chiusura weekend**: i mercati con l'opzione "Chiuso nel weekend" attiva vengono evidenziati come chiusi il sabato e la domenica.
+- **Chiusura weekend**: la chiusura del fine settimana viene valutata nel fuso orario locale di ciascuna borsa; per i mercati **23/5** viene gestita automaticamente l'apertura domenicale alle `21:00 ET`.
 - **Festivi globali**: Capodanno (1 gennaio), Ferragosto (15 agosto) e Natale (25 dicembre) sono gestiti automaticamente come festivi per i mercati azionari.
 - **Aggiornamento continuo**: le barre avanzano in tempo reale senza dover ricaricare la pagina.
 

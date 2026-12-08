@@ -39,6 +39,8 @@ def create_exchange(
         timezone=(payload.timezone or "").strip() or None,
         open_time=(payload.open_time or "").strip() or None,
         close_time=(payload.close_time or "").strip() or None,
+        extended_open_time=(payload.extended_open_time or "").strip() or None,
+        extended_close_time=(payload.extended_close_time or "").strip() or None,
     )
     db.add(exchange)
     db.commit()
@@ -70,7 +72,7 @@ def update_exchange(
             setattr(exchange, field, val)
     if "currency" in updates and updates["currency"]:
         exchange.currency = updates["currency"].strip().upper()
-    for field in ("timezone", "open_time", "close_time"):
+    for field in ("timezone", "open_time", "close_time", "extended_open_time", "extended_close_time"):
         if field in updates:
             val = (updates[field] or "").strip() or None
             setattr(exchange, field, val)
@@ -142,11 +144,17 @@ def seed_directa_exchanges(
     added = []
     for data in DIRECTA_EXCHANGES:
         cow = data.get("closed_on_weekends", True)
+        ext_open = data.get("extended_open_time")
+        ext_close = data.get("extended_close_time")
         if data["name"] in existing_by_name:
-            # Always sync closed_on_weekends so re-seeding fixes stale values
+            # Always sync closed_on_weekends and extended hours from seed if missing
             ex = existing_by_name[data["name"]]
             if ex.closed_on_weekends != cow:
                 ex.closed_on_weekends = cow
+            if ext_open and not ex.extended_open_time:
+                ex.extended_open_time = ext_open
+            if ext_close and not ex.extended_close_time:
+                ex.extended_close_time = ext_close
             continue
         exchange = Exchange(
             user_id=current_user.id,
@@ -158,6 +166,8 @@ def seed_directa_exchanges(
             timezone=data.get("timezone"),
             open_time=data.get("open_time"),
             close_time=data.get("close_time"),
+            extended_open_time=ext_open,
+            extended_close_time=ext_close,
             closed_on_weekends=cow,
         )
         db.add(exchange)

@@ -38,8 +38,8 @@ The entire project is meant to be used on localhost or private networks. **Do no
 
 ## Current version
 
-- Backend: `0.3.3` (`backend/pyproject.toml`)
-- Frontend: `0.3.3` (`frontend/package.json`)
+- Backend: `0.3.4` (`backend/pyproject.toml`)
+- Frontend: `0.3.4` (`frontend/package.json`)
 
 More details on change log and versioning strategy in the [changelog.md](changelog.md) file.
 
@@ -214,7 +214,7 @@ Always change these values outside local development. In `production` mode the b
   - **Weekly Summary column**: 8th column showing Weekly PnL, Win/Loss days ratio (`3W · 1L`), and trade execution counts
   - Monthly KPI banner: Total PnL, Win Rate %, Win/Loss days, Total Executions
   - Interactive Day Detail drawer showing notes, executions, and daily breakdown
-  - Markets Gantt chart of exchange opening hours
+  - Markets Gantt chart of exchange opening hours with Core + 23/5 extended sessions (NYSE/NASDAQ), automatic grouping by time window, and clickable market detail modal
 - Performance page: portfolio value, equity curve with **Invested / Total wealth** toggle, daily PnL bars, color-coded monthly calendar with day detail; cumulative PnL is cash-flow neutral and includes realized P&L from portfolio exits
 - **Assets & Fixed Income Engine**:
   - Assets registry CRUD with instrument types including ETF, stock, bond, government bond, and fund

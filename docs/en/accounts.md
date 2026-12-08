@@ -82,7 +82,8 @@ In the broker card, click **+ Add Market** (Markets tab).
 | **Country** | Exchange country |
 | **Currency** | Trading currency |
 | **Timezone** | Exchange timezone (e.g. `Europe/Rome`) |
-| **Open / Close** | Local trading hours |
+| **Open / Close** | Local Core regular trading hours |
+| **Extended Open / Close (23/5)** | Optional extended/overnight session hours (e.g., `21:00` – `20:00` ET for NYSE and NASDAQ) |
 | **Closed on weekends** | If `Yes`, the market is considered closed on Saturday and Sunday |
 
 ---

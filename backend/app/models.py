@@ -75,6 +75,8 @@ class Exchange(TimestampMixin, Base):
     timezone: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     open_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     close_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    extended_open_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    extended_close_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     closed_on_weekends: Mapped[bool] = mapped_column(default=True)
 
     owner: Mapped["User"] = relationship(back_populates="exchanges")
