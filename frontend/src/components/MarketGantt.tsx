@@ -227,6 +227,16 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
     return () => clearInterval(id);
   }, []);
 
+  // Close group detail modal on Escape
+  useEffect(() => {
+    if (!selectedGroup) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedGroup(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedGroup]);
+
   const nowMin = useMemo(() => nowMinutesInTz(userTimezone), [userTimezone, tick]);
 
   const bars = useMemo<MarketBar[]>(() => {
