@@ -1169,12 +1169,12 @@ export function BrokersPage() {
                         {editingExchange?.id === exchange.id ? (
                           <div className="flex flex-col gap-1">
                             <div className="flex gap-1">
-                              <input value={editExchOpen} onChange={(e) => setEditExchOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Open" />
-                              <input value={editExchClose} onChange={(e) => setEditExchClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Close" />
+                              <input value={editExchOpen} onChange={(e) => setEditExchOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_open")} />
+                              <input value={editExchClose} onChange={(e) => setEditExchClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_close")} />
                             </div>
                             <div className="flex gap-1">
-                              <input value={editExchExtOpen} onChange={(e) => setEditExchExtOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Ext Open" />
-                              <input value={editExchExtClose} onChange={(e) => setEditExchExtClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Ext Close" />
+                              <input value={editExchExtOpen} onChange={(e) => setEditExchExtOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_extended_open")} />
+                              <input value={editExchExtClose} onChange={(e) => setEditExchExtClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_extended_close")} />
                             </div>
                           </div>
                         ) : (
