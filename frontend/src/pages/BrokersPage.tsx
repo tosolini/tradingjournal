@@ -56,6 +56,8 @@ function makeExchangeSchema(t: TFunction) {
     timezone: z.string().trim().optional(),
     open_time: z.string().trim().optional(),
     close_time: z.string().trim().optional(),
+    extended_open_time: z.string().trim().optional(),
+    extended_close_time: z.string().trim().optional(),
   });
 }
 
@@ -152,6 +154,8 @@ export function BrokersPage() {
   const [editExchTimezone, setEditExchTimezone] = useState("");
   const [editExchOpen, setEditExchOpen] = useState("");
   const [editExchClose, setEditExchClose] = useState("");
+  const [editExchExtOpen, setEditExchExtOpen] = useState("");
+  const [editExchExtClose, setEditExchExtClose] = useState("");
   const [deleteExchPendingId, setDeleteExchPendingId] = useState<number | null>(null);
   const [syncingExchId, setSyncingExchId] = useState<number | null>(null);
 
@@ -218,7 +222,7 @@ export function BrokersPage() {
 
   const { register: registerExchange, handleSubmit: handleExchangeSubmit, reset: resetExchange, formState: { errors: exchangeErrors } } = useForm<ExchangePayload>({
     resolver: zodResolverTyped(exchangeSchema),
-    defaultValues: { name: "", mic: "", suffix: "", country: "", currency: "EUR", timezone: "", open_time: "", close_time: "" },
+    defaultValues: { name: "", mic: "", suffix: "", country: "", currency: "EUR", timezone: "", open_time: "", close_time: "", extended_open_time: "", extended_close_time: "" },
   });
 
   const parseApiError = (err: unknown): string => {
@@ -309,11 +313,13 @@ export function BrokersPage() {
         timezone: payload.timezone || null,
         open_time: payload.open_time || null,
         close_time: payload.close_time || null,
+        extended_open_time: payload.extended_open_time || null,
+        extended_close_time: payload.extended_close_time || null,
         closed_on_weekends: true,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["exchanges"] });
-      resetExchange({ name: "", mic: "", suffix: "", country: "", currency: "EUR", timezone: "", open_time: "", close_time: "" });
+      resetExchange({ name: "", mic: "", suffix: "", country: "", currency: "EUR", timezone: "", open_time: "", close_time: "", extended_open_time: "", extended_close_time: "" });
       setExchError(null);
       setExchSuccess(t("brokers.exchange_success_added"));
     },
@@ -331,6 +337,8 @@ export function BrokersPage() {
         timezone: payload.data.timezone || null,
         open_time: payload.data.open_time || null,
         close_time: payload.data.close_time || null,
+        extended_open_time: payload.data.extended_open_time || null,
+        extended_close_time: payload.data.extended_close_time || null,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["exchanges"] });
@@ -481,6 +489,8 @@ export function BrokersPage() {
     setEditExchTimezone(exchange.timezone || "");
     setEditExchOpen(exchange.open_time || "");
     setEditExchClose(exchange.close_time || "");
+    setEditExchExtOpen(exchange.extended_open_time || "");
+    setEditExchExtClose(exchange.extended_close_time || "");
   };
 
   const cancelEditingExchange = () => { setEditingExchange(null); };
@@ -499,6 +509,8 @@ export function BrokersPage() {
         timezone: editExchTimezone.trim() || undefined,
         open_time: editExchOpen.trim() || undefined,
         close_time: editExchClose.trim() || undefined,
+        extended_open_time: editExchExtOpen.trim() || undefined,
+        extended_close_time: editExchExtClose.trim() || undefined,
       },
     });
   };
@@ -1087,6 +1099,8 @@ export function BrokersPage() {
               <input {...registerExchange("timezone")} placeholder={t("brokers.exchange_timezone")} className={inputCls} />
               <input {...registerExchange("open_time")} placeholder={t("brokers.exchange_open")} className={inputCls} />
               <input {...registerExchange("close_time")} placeholder={t("brokers.exchange_close")} className={inputCls} />
+              <input {...registerExchange("extended_open_time")} placeholder={t("brokers.exchange_extended_open")} className={inputCls} />
+              <input {...registerExchange("extended_close_time")} placeholder={t("brokers.exchange_extended_close")} className={inputCls} />
               <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
                 <button type="submit" className="rounded bg-teal-500 px-4 py-2 font-semibold text-slate-950 hover:bg-teal-400 transition-colors" disabled={createExchange.isPending}>
                   {createExchange.isPending ? t("brokers.saving") : t("brokers.exchange_add")}
@@ -1153,12 +1167,25 @@ export function BrokersPage() {
                       </td>
                       <td className="px-4 py-2 text-xs">
                         {editingExchange?.id === exchange.id ? (
-                          <div className="flex gap-1">
-                            <input value={editExchOpen} onChange={(e) => setEditExchOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Open" />
-                            <input value={editExchClose} onChange={(e) => setEditExchClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder="Close" />
+                          <div className="flex flex-col gap-1">
+                            <div className="flex gap-1">
+                              <input value={editExchOpen} onChange={(e) => setEditExchOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_open")} />
+                              <input value={editExchClose} onChange={(e) => setEditExchClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_close")} />
+                            </div>
+                            <div className="flex gap-1">
+                              <input value={editExchExtOpen} onChange={(e) => setEditExchExtOpen(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_extended_open")} />
+                              <input value={editExchExtClose} onChange={(e) => setEditExchExtClose(e.target.value)} className={`w-14 ${smallInputCls}`} placeholder={t("brokers.exchange_extended_close")} />
+                            </div>
                           </div>
                         ) : (
-                          `${exchange.open_time || "—"} - ${exchange.close_time || "—"}`
+                          <div>
+                            <div>{`${exchange.open_time || "—"} - ${exchange.close_time || "—"}`}</div>
+                            {exchange.extended_open_time && exchange.extended_close_time && (
+                              <div className="text-[11px] text-amber-400/80">
+                                23/5: {exchange.extended_open_time} - {exchange.extended_close_time}
+                              </div>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-2">

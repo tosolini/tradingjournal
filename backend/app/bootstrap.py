@@ -64,6 +64,8 @@ def ensure_seed_exchanges(user_id: int) -> None:
                 timezone=data.get("timezone"),
                 open_time=data.get("open_time"),
                 close_time=data.get("close_time"),
+                extended_open_time=data.get("extended_open_time"),
+                extended_close_time=data.get("extended_close_time"),
                 closed_on_weekends=data.get("closed_on_weekends", True),
             )
             db.add(exchange)

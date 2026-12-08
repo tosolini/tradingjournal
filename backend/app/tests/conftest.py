@@ -47,6 +47,8 @@ def db():
         conn.execute(text("ALTER TABLE cash_ledger_entries ADD COLUMN IF NOT EXISTS holding_exit_id INTEGER REFERENCES holding_exits(id) ON DELETE CASCADE;"))
         conn.execute(text("ALTER TABLE holdings DROP CONSTRAINT IF EXISTS uq_holding_account_asset;"))
         conn.execute(text("ALTER TABLE analysis_reports ADD COLUMN IF NOT EXISTS trade_id INTEGER REFERENCES trades(id) ON DELETE SET NULL;"))
+        conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_open_time VARCHAR(8);"))
+        conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_close_time VARCHAR(8);"))
     session = TestingSession()
     yield session
     session.close()

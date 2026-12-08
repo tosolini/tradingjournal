@@ -242,9 +242,10 @@ DIRECTA_EXCHANGES = [
         "country": "US",
         "currency": "USD",
         "timezone": "America/New_York",
-        "open_time": "09:30",   # ora italiana (CET): 09:30 ET → 15:30 CET
-        "close_time": "16:00",  # 16:00 ET → 22:00 CET
-        # Pre-market 13:00–15:30 (CET); Post-market 22:00–23:00 (CET)
+        "open_time": "09:30",   # Core session: 09:30–16:00 ET (15:30–22:00 CET)
+        "close_time": "16:00",
+        "extended_open_time": "21:00",   # 23/5 (dal 06/12/2026): Dom 21:00 ET – Ven 20:00 ET
+        "extended_close_time": "20:00",  # Pausa tecnica giornaliera 20:00–21:00 ET (02:00–03:00 CET)
     },
     {
         "name": "NASDAQ",
@@ -253,9 +254,10 @@ DIRECTA_EXCHANGES = [
         "country": "US",
         "currency": "USD",
         "timezone": "America/New_York",
-        "open_time": "09:30",
+        "open_time": "09:30",   # Core session: 09:30–16:00 ET (15:30–22:00 CET)
         "close_time": "16:00",
-        # Pre-market 13:00–15:30 (CET); Post-market 22:00–23:00 (CET)
+        "extended_open_time": "21:00",   # 23/5: Overnight 21:00–04:00, Pre 04:00–09:30, After 16:00–20:00 ET
+        "extended_close_time": "20:00",  # Pausa tecnica giornaliera 20:00–21:00 ET (02:00–03:00 CET)
     },
     {
         "name": "AMEX (NYSE American)",

@@ -82,7 +82,8 @@ Nella scheda del broker, clicca **+ Aggiungi mercato** (scheda Mercati).
 | **Paese** | Paese della borsa |
 | **Valuta** | Valuta di negoziazione |
 | **Fuso orario** | Fuso orario della borsa (es. `Europe/Rome`) |
-| **Apertura / Chiusura** | Orari di negoziazione locali |
+| **Apertura / Chiusura** | Orari di negoziazione locali della sessione regolare (Core) |
+| **Apertura / Chiusura estesa (23/5)** | Orari opzionali della sessione estesa/overnight (es. `21:00` – `20:00` ET per NYSE e NASDAQ) |
 | **Chiuso nel weekend** | Se `Sì`, il mercato è considerato chiuso di sabato e domenica |
 
 ---

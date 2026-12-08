@@ -83,6 +83,16 @@ def ensure_runtime_schema_compatibility() -> None:
     with engine.begin() as conn:
         if "closed_on_weekends" not in exchange_columns:
             conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS closed_on_weekends BOOLEAN NOT NULL DEFAULT TRUE"))
+        if "extended_open_time" not in exchange_columns:
+            conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_open_time VARCHAR(8)"))
+        if "extended_close_time" not in exchange_columns:
+            conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_close_time VARCHAR(8)"))
+
+        # Sync 23/5 extended hours for existing US exchanges (NYSE, NASDAQ)
+        conn.execute(text(
+            "UPDATE exchanges SET extended_open_time = '21:00', extended_close_time = '20:00'"
+            " WHERE name IN ('NYSE', 'NASDAQ') AND (extended_open_time IS NULL OR extended_close_time IS NULL)"
+        ))
 
         # Fix stale closed_on_weekends=TRUE for 24/7 exchanges (LMAX and CME)
         no_weekend_close_names = [

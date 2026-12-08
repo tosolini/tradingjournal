@@ -208,6 +208,8 @@ class ExchangeCreate(BaseModel):
     timezone: str | None = None
     open_time: str | None = None
     close_time: str | None = None
+    extended_open_time: str | None = None
+    extended_close_time: str | None = None
     closed_on_weekends: bool = True
 
 
@@ -220,6 +222,8 @@ class ExchangeUpdate(BaseModel):
     timezone: str | None = None
     open_time: str | None = None
     close_time: str | None = None
+    extended_open_time: str | None = None
+    extended_close_time: str | None = None
     closed_on_weekends: bool | None = None
 
 
@@ -233,6 +237,8 @@ class ExchangeResponse(BaseModel):
     timezone: str | None
     open_time: str | None
     close_time: str | None
+    extended_open_time: str | None = None
+    extended_close_time: str | None = None
     closed_on_weekends: bool
     euronext_code: str | None = None
 

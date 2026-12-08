@@ -140,6 +140,8 @@ export type Exchange = {
   timezone: string | null;
   open_time: string | null;
   close_time: string | null;
+  extended_open_time?: string | null;
+  extended_close_time?: string | null;
   closed_on_weekends: boolean;
   euronext_code?: string | null;
 };

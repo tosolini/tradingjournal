@@ -61,20 +61,28 @@ The market Gantt shows a continuous **24-hour scrolling window** (starting from 
 *Real-time Gantt timeline showing trading session windows and open/closed status for global exchanges.*
 ### How to Read the Gantt
 
-Each row represents a market/exchange configured in your brokers. The colored horizontal bar indicates the **trading window**:
+Each row represents a market or a group of markets sharing the same trading window. The colored horizontal bar indicates the **trading window**:
 
 | Color | Meaning |
 |---|---|
-| **Green (teal)** | Market **open** right now |
+| **Green (teal)** | Market **open** in Core regular session |
+| **Amber (translucent)** | **23/5 Extended session** (e.g., NYSE and NASDAQ: `21:00–20:00 ET`, with daily maintenance pause `20:00–21:00 ET`) |
+| **Sky blue** | Market **upcoming** (opening within 2 hours) |
 | **Gray (slate)** | Market **closed** right now |
 | **Pink / red** | Market **closed today** (weekend or scheduled holiday) |
 
 The vertical red line indicates the **current time** in your configured timezone.
 
+### Time-Window Grouping & Detail Modal
+
+- **Unified view**: to reduce clutter, exchanges with matching hours (±5 minutes) are automatically grouped into a single timeline bar with a count badge (e.g., European CET exchanges or `NYSE · NASDAQ`).
+- **Click for details**: clicking any bar or label opens a **detail modal** listing every exchange in that group with MIC, country, currency, Core hours, 23/5 extended hours, timezone, and live status.
+- **View toggle**: use the **Detailed view / Group by hours** button in the top-right corner to switch between grouped and individual-market rows at any time.
+
 ### Timezone and Holidays
 
 - **Timezone**: Session hours are automatically synchronized with the timezone configured in your profile (**Settings → Profile → Timezone**).
-- **Weekend Closures**: Markets with "Closed on weekends" enabled are automatically marked as closed on Saturday and Sunday.
+- **Weekend Closures**: Weekend closures are evaluated in each exchange's local timezone; **23/5** markets automatically account for Sunday evening opening at `21:00 ET`.
 - **Global Holidays**: New Year's Day (Jan 1), Ferragosto (Aug 15), and Christmas Day (Dec 25) are pre-configured as market holidays for equities.
 - **Continuous Update**: Timeline bars advance smoothly in real time without requiring manual page reloads.
 
