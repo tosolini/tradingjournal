@@ -560,6 +560,7 @@ export function MarketGantt({ exchanges, userTimezone }: MarketGanttProps) {
               <button
                 type="button"
                 onClick={() => setSelectedGroup(null)}
+                aria-label={t("common.close")}
                 className="rounded px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200 dark:hover:bg-slate-100 dark:hover:text-slate-900"
               >
                 ✕
