@@ -38,8 +38,8 @@ The entire project is meant to be used on localhost or private networks. **Do no
 
 ## Current version
 
-- Backend: `0.3.4` (`backend/pyproject.toml`)
-- Frontend: `0.3.4` (`frontend/package.json`)
+- Backend: `0.3.5` (`backend/pyproject.toml`)
+- Frontend: `0.3.5` (`frontend/package.json`)
 
 ## Quantitative Engine Architecture (`services/quant/`)
 
