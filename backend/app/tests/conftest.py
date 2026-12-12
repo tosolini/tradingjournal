@@ -49,6 +49,7 @@ def db():
         conn.execute(text("ALTER TABLE analysis_reports ADD COLUMN IF NOT EXISTS trade_id INTEGER REFERENCES trades(id) ON DELETE SET NULL;"))
         conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_open_time VARCHAR(8);"))
         conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_close_time VARCHAR(8);"))
+        conn.execute(text("ALTER TABLE trade_images ADD COLUMN IF NOT EXISTS annotations_json TEXT;"))
     session = TestingSession()
     yield session
     session.close()

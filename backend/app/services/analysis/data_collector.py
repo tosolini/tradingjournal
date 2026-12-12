@@ -6,10 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Asset, BondDetail, Holding, Trade, TradeIdea
-from app.services.analysis.cyclical import compute_cyclical_bundle
 from app.services.analysis.data_providers.base import BaseDataProvider
 from app.services.analysis.data_providers.yfinance_provider import YFinanceDataProvider
 from app.services.analysis.technical import compute_technical_bundle
+from app.services.quant import compute_market_regime_intelligence
 
 
 @dataclass
@@ -82,6 +82,7 @@ class AnalysisDataBundle:
     trade_context: Optional[TradeContext] = None
     past_trades_summary: list[dict[str, Any]] = field(default_factory=list)
     target_direction: Optional[str] = "both"
+    quant_regime: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Convert bundle to JSON-serializable dictionary for agent state."""
@@ -93,6 +94,7 @@ class AnalysisDataBundle:
             "target_direction": self.target_direction,
             "technical": self.technical,
             "cyclical": self.cyclical,
+            "quant_regime": self.quant_regime,
             "fundamentals": self.fundamentals,
             "trade_context": {
                 "trade_id": self.trade_context.trade_id,
@@ -173,9 +175,9 @@ def collect_analysis_data(
     if current_price is None and not ohlcv.empty and "Close" in ohlcv.columns:
         current_price = Decimal(str(ohlcv["Close"].iloc[-1]))
 
-    # 2. Compute Technical and Cyclical bundles
+    # 2. Compute Technical and unified Market Regime & Volatility bundles
     technical_data = compute_technical_bundle(ohlcv)
-    cyclical_data = compute_cyclical_bundle(ohlcv)
+    cyclical_data, quant_regime_data = compute_market_regime_intelligence(ohlcv)
     fundamentals_data = provider.fetch_fundamentals(symbol, market=market)
 
     # 3. Retrieve DB context
@@ -319,6 +321,7 @@ def collect_analysis_data(
         current_price=current_price,
         technical=technical_data,
         cyclical=cyclical_data,
+        quant_regime=quant_regime_data,
         fundamentals=fundamentals_data,
         holding_context=holding_ctx,
         bond_context=bond_ctx,

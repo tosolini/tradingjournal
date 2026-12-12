@@ -798,6 +798,33 @@ export function fetchPortfolioSummary(accountId?: number): Promise<PortfolioSumm
   return api(`/api/portfolio/summary${params}`);
 }
 
+export type PortfolioRiskDetails = {
+  n_obs: number;
+  n_assets: number;
+  portfolio_vol_annual: number;
+  weighted_avg_asset_vol_annual: number;
+  diversification_ratio: number;
+  volatility_drag: number;
+  shrinkage_delta: number;
+  condition_number: number | null;
+  min_variance_weights: number[] | null;
+  beta: number | null;
+  alpha: number | null;
+};
+
+export type PortfolioRiskResponse = {
+  available: boolean;
+  reason?: string;
+  symbols?: string[];
+  weights?: number[];
+  risk?: PortfolioRiskDetails;
+};
+
+export function fetchPortfolioRisk(accountId?: number): Promise<PortfolioRiskResponse> {
+  const params = accountId ? `?account_id=${accountId}` : "";
+  return api(`/api/portfolio/risk${params}`);
+}
+
 export function fetchPortfolioHistory(accountId?: number): Promise<PortfolioHistoryPoint[]> {
   const params = accountId ? `?account_id=${accountId}` : "";
   return api(`/api/portfolio/history${params}`);
@@ -961,6 +988,34 @@ export type DashboardAllocation = {
   holding_id?: number | null;
   trade_id?: number | null;
 };
+export type StrategyHealthMetrics = {
+  n_obs: number;
+  n_trials: number;
+  ann_return: number;
+  cagr: number;
+  ann_vol: number;
+  sharpe: number;
+  sharpe_t_stat: number;
+  sharpe_t_stat_autocorr: number;
+  sharpe_p_value: number;
+  psr: number;
+  dsr: number | null;
+  min_track_record: number | null;
+  max_drawdown: number;
+  longest_drawdown_periods: number;
+  confidence: number;
+  parametric_var: number;
+  historical_var: number;
+  parametric_es: number;
+  historical_es: number;
+  skew: number;
+  kurtosis: number;
+  kelly_full: number;
+  kelly_half: number;
+  verdict: "edge looks real" | "promising but unproven" | "no evidence of edge" | string;
+  reasons: string[];
+};
+
 export type DashboardKpis = {
   trade_count: number;
   wins: number;
@@ -997,6 +1052,7 @@ export type DashboardKpis = {
   all_assets_daily_pnl: AllAssetsPnlPoint[];
   asset_allocation: DashboardAllocation[];
   asset_classes: DashboardAllocation[];
+  risk_metrics?: StrategyHealthMetrics | null;
 };
 
 export function dashboardKpis(): Promise<DashboardKpis> {

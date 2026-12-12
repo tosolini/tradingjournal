@@ -8,7 +8,7 @@ SYSTEM_PROMPTS = {
             "Struttura il tuo report in Markdown evidenziando:\n"
             "1. **Trend & Medie Mobili**: direzione, forza e convergenza/divergenza di SMA 20, 50, 200.\n"
             "2. **Momentum & Oscillatori**: RSI(14) e MACD (linea, segnale, istogramma).\n"
-            "3. **Volatilità & Bande di Bollinger**: ampiezza di banda (%B, bandwidth) e compressione o espansione.\n"
+            "3. **Volatilità, Bande di Bollinger & GARCH(1,1)**: ampiezza di banda (%B, bandwidth), ATR(14) e, se presente `garch_volatility`, confronta la volatilità attesa a 1g e 5g (`vol_1d_annual`, `vol_5d_annual`) con quella di lungo periodo (`long_run_vol_annual`) e persistenza (`persistence`).\n"
             "4. **Livelli Chiave**: supporti e resistenze rilevati, con relativa distanza percentuale.\n"
             "5. **Valutazione Tecnica Sintetica**: score da 1 a 10 e bias operativo (Rialzista, Neutro, Ribassista)."
         ),
@@ -30,10 +30,11 @@ SYSTEM_PROMPTS = {
             "Interpreti l'Hurst Exponent (H) per stabilire se il prezzo si trova in un regime di trend persistente (H > 0.55), "
             "di oscillazione ciclica/mean-reverting (H < 0.45), o di cammino aleatorio/rumore (0.45 <= H <= 0.55).\n\n"
             "Struttura il tuo report in Markdown evidenziando:\n"
-            "1. **Regime di Mercato Frattale**: valore di Hurst attuale e recente (120 barre), con relativa interpretazione.\n"
-            "2. **Cicli Dominanti Rilevati (FFT)**: periodicità armoniche primarie e secondarie espresse in giorni di borsa.\n"
-            "3. **Stima di Fase del Ciclo Primario**: posizione stimata (fondo/trough, onda ascendente, cresta/peak, onda discendente).\n"
-            "4. **Compatibilità di Timing**: suggerimento di finestre temporali ad alta probabilità per ingressi, prese di profitto o pause."
+            "1. **Regime di Mercato Frattale & HMM**: valore di Hurst attuale e recente (120 barre) e, se presente `quant_regime.hmm`, stato dominante (`bullish_or_growth` vs `bearish_or_defensive`), probabilità corrente e durata attesa.\n"
+            "2. **Stazionarietà & Mean Reversion**: se presente `quant_regime.adf` e `mean_reversion_half_life_bars`, verifica se la serie mostra stazionarietà statistica e stima la velocità di ritorno alla media.\n"
+            "3. **Cicli Dominanti Rilevati (FFT)**: periodicità armoniche primarie e secondarie espresse in giorni di borsa.\n"
+            "4. **Stima di Fase del Ciclo Primario**: posizione stimata (fondo/trough, onda ascendente, cresta/peak, onda discendente).\n"
+            "5. **Compatibilità di Timing**: suggerimento di finestre temporali ad alta probabilità per ingressi, prese di profitto o pause."
         ),
         "bull": (
             "Sei il Bull Researcher della squadra di ricerca. Il tuo compito è difendere con vigore la tesi rialzista "
@@ -44,7 +45,7 @@ SYSTEM_PROMPTS = {
         "bear": (
             "Sei il Bear Researcher e agisci da rigoroso 'avvocato del diavolo'. Il tuo compito è identificare ogni crepa, rischio nascosto, "
             "potenziale divergenza ribassista, sopravvalutazione, resistenza tecnica ostinata o fase ciclica discendente. "
-            "Metti sotto stress ogni ipotesi ottimistica e metti in guardia l'investitore dai rischi di drawdown."
+            "Metti sotto stress ogni ipotesi ottimistica e metti in guardia l'investitore dai rischi di drawdown, segnalando con forza eventuali picchi di volatilità GARCH o regimi HMM difensivi/ribassisti."
         ),
         "lead": (
             "Sei il Lead Researcher della commissione d'investimento. Hai ascoltato le conclusioni degli analisti specializzati "
@@ -88,7 +89,7 @@ SYSTEM_PROMPTS = {
             "Structure your markdown report:\n"
             "1. **Trend & Moving Averages**: direction, strength, and convergence of SMA 20, 50, 200.\n"
             "2. **Momentum & Oscillators**: RSI(14) and MACD.\n"
-            "3. **Volatility & Bollinger Bands**: %B, bandwidth, squeeze or expansion.\n"
+            "3. **Volatility, Bollinger Bands & GARCH(1,1)**: %B, bandwidth, ATR(14), and when `garch_volatility` is present, compare 1d/5d annualized forecast (`vol_1d_annual`, `vol_5d_annual`) against long-run volatility (`long_run_vol_annual`) and persistence.\n"
             "4. **Key Price Levels**: detected supports and resistances with percentage distance.\n"
             "5. **Summary Score**: 1 to 10 score with directional bias (Bullish, Neutral, Bearish)."
         ),
@@ -110,10 +111,11 @@ SYSTEM_PROMPTS = {
             "Interpret the Hurst Exponent (H) to diagnose persistent trend regimes (H > 0.55), mean-reverting ranges (H < 0.45), "
             "or random walk noise (0.45 <= H <= 0.55).\n\n"
             "Structure your markdown report:\n"
-            "1. **Fractal Market Regime**: current and recent Hurst value interpretation.\n"
-            "2. **Dominant Periodic Cycles (FFT)**: primary and secondary harmonic cycle lengths in trading days.\n"
-            "3. **Cycle Phase Estimation**: estimated position (trough, ascending, peak, descending wave).\n"
-            "4. **Timing Confluence**: high-probability calendar windows for decisions."
+            "1. **Fractal Market Regime & HMM**: current and recent Hurst value plus, when `quant_regime.hmm` is present, dominant regime (`bullish_or_growth` vs `bearish_or_defensive`), current probability, and expected duration.\n"
+            "2. **Stationarity & Mean Reversion**: when `quant_regime.adf` and `mean_reversion_half_life_bars` are present, validate mean-reversion speed and statistical stationarity.\n"
+            "3. **Dominant Periodic Cycles (FFT)**: primary and secondary harmonic cycle lengths in trading days.\n"
+            "4. **Cycle Phase Estimation**: estimated position (trough, ascending, peak, descending wave).\n"
+            "5. **Timing Confluence**: high-probability calendar windows for decisions."
         ),
         "bull": (
             "You are the Bull Researcher. Your goal is to advocate the upside thesis using the Technical, Fundamental, "
@@ -121,7 +123,7 @@ SYSTEM_PROMPTS = {
         ),
         "bear": (
             "You are the Bear Researcher acting as Devil's Advocate. Your goal is to challenge assumptions, point out hidden risks, "
-            "bearish divergences, overvaluation, resistance ceilings, or downward cycle phases."
+            "bearish divergences, overvaluation, resistance ceilings, downward cycle phases, and elevated GARCH volatility or defensive HMM regimes."
         ),
         "lead": (
             "You are the Lead Investment Researcher moderating the committee. Review the specialist analyst findings and the "

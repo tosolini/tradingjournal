@@ -168,7 +168,7 @@ def test_dashboard_portfolio_history_uses_live_quote_for_open_trades(db, monkeyp
     db.commit()
 
     monkeypatch.setattr(
-        "app.api.dashboard.get_current_price",
+        "app.services.dashboard_kpis.get_current_price",
         lambda *_args, **_kwargs: Decimal("120"),
     )
 
@@ -495,7 +495,7 @@ def test_dashboard_live_holdings_cost_is_bond_aware(db, monkeypatch):
         lambda *_args, **_kwargs: Decimal("100.00"),
     )
     monkeypatch.setattr(
-        "app.api.dashboard.get_current_price",
+        "app.services.dashboard_kpis.get_current_price",
         lambda *_args, **_kwargs: Decimal("100.00"),
     )
 
