@@ -103,3 +103,27 @@ You do not need to edit system configuration files or restart Docker containers 
 5. Click **💾 Save AI Configuration**: Credentials are encrypted and stored in your user preferences in the local database.
 
 > **System Administrators**: To configure server-wide fallback credentials, refer to `.env.example` under `ANALYSIS_LLM_PROVIDER`, `ANALYSIS_LLM_MODEL`, `ANALYSIS_API_KEY`, and `ANALYSIS_BASE_URL`. Personal user settings always take precedence over `.env` defaults.
+
+
+---
+
+## Quantitative Regime & Volatility Intelligence (GARCH, ADF, HMM)
+
+Alongside the Hurst Exponent and FFT spectral decomposition, the AI Analysis pipeline computes four quantitative metrics in a single unified pass (`compute_market_regime_intelligence`), displayed in the report header and the **Cyclical Analysis** tab:
+
+```mermaid
+flowchart LR
+    OHLCV["2y OHLCV History"] --> SEAM["compute_market_regime_intelligence"]
+    SEAM --> CYC["Hurst + FFT + Harmonic Wave"]
+    SEAM --> HMM["2-State Gaussian HMM<br/>Regime + Probability"]
+    SEAM --> GARCH["GARCH(1,1)<br/>1d / 5d Annualized Vol Forecast"]
+    SEAM --> ADF["ADF Test & Half-Life<br/>Stationarity + Mean Reversion"]
+    CYC --> AGENTS["Technical · Cyclical · Bear Agents"]
+    HMM --> AGENTS
+    GARCH --> AGENTS
+    ADF --> AGENTS
+```
+
+1. **2-State Gaussian HMM Regime**: causally filters (no look-ahead) the current latent return state between **Bullish / Growth** and **Bearish / Defensive**, reporting current state probability and expected duration.
+2. **GARCH(1,1) Volatility Forecast**: fits GARCH(1,1) via MLE to forecast **1-day** and **5-day** annualized volatility and compare them with long-run equilibrium volatility.
+3. **ADF Stationarity & Half-Life**: runs an *Augmented Dickey-Fuller* test on log-prices and estimates the mean-reversion half-life in bars to validate cyclical vs trending behavior.

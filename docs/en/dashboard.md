@@ -108,3 +108,32 @@ In **Settings → Portfolio** you can enable automatic maturity redemption recor
 Closed positions are excluded from active totals; realized P&L flows into the Dashboard and the Performance page.
 
 Holdings are automatically incorporated into daily snapshots, the equity curve, and the all-assets daily PnL panel on the Dashboard.
+
+
+---
+
+## Quantitative Risk & Statistical Edge (Dashboard & Portfolio)
+
+Once your normalized portfolio history reaches at least **10 daily observations**, the Dashboard automatically displays the **Quantitative Risk & Statistical Edge** panel (`backend/app/services/quant/risk.py`):
+
+```mermaid
+flowchart LR
+    PH["Normalized Return Series<br/>(portfolio_history)"] --> SH["Sharpe & Lo (2002) t-stat"]
+    PH --> PSR["PSR / DSR & MinTRL"]
+    PH --> DD["Max Drawdown & Underwater Duration"]
+    PH --> TAIL["Daily VaR / ES 95% (Historical vs Parametric)"]
+    PH --> K["Half-Kelly Ceiling"]
+```
+
+- **Annualized Sharpe & Lo (2002) t-stat**: measures volatility-adjusted return; Lo's t-stat adjusts for serial autocorrelation so smooth trends do not inflate statistical significance.
+- **Probabilistic Sharpe Ratio (PSR)**: probability that the true Sharpe exceeds zero, accounting for sample skewness and kurtosis. The badge summarizes the verdict as *Edge looks real* ($\text{PSR} \ge 97.5\%$ with $\ge 60$ observations), *Promising (unproven)* ($\text{PSR} \ge 80\%$), or *No evidence of edge*.
+- **Max Drawdown & Longest Underwater Period**: largest peak-to-trough drop on the normalized wealth index and longest consecutive run below a prior peak.
+- **Daily VaR & Expected Shortfall (95%)**: compares empirical tail loss (*historical*) against Gaussian tail loss (*parametric*).
+- **Half-Kelly Ceiling**: recommended leverage/sizing cap ($f^* / 2$) to balance compound growth and drawdown protection.
+
+### Portfolio Risk (Ledoit-Wolf)
+On the **Portfolio** page, once open holdings share at least **6 daily snapshot dates**, the **Portfolio Risk (Ledoit-Wolf)** panel displays:
+- **Annual Volatility**: shrunk-covariance portfolio volatility compared against the weighted average individual asset volatility.
+- **Diversification Ratio**: ratio of weighted average asset volatility to actual portfolio volatility ($> 1.0\text{x}$ indicates diversification benefit).
+- **Volatility Drag**: annual compounding drag from variance ($\sigma^2 / 2$).
+- **Shrinkage $\delta$ & Condition Number $\kappa$**: Ledoit-Wolf shrinkage intensity toward the scaled identity target and matrix conditioning metric.

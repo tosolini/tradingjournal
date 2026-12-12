@@ -108,3 +108,32 @@ In **Impostazioni → Portafoglio** puoi attivare la registrazione automatica de
 Le posizioni chiuse sono escluse dai totali attivi; il realized P&L confluisce nella Dashboard e nella pagina Performance.
 
 Le posizioni sono automaticamente incluse negli snapshot giornalieri di portafoglio, nella curva patrimoniale e nel calcolo del P&L complessivo della Dashboard.
+
+
+---
+
+## Rischio Quantitativo & Validazione Statistica (Dashboard e Portafoglio)
+
+Quando lo storico giornaliero raggiunge almeno **10 osservazioni**, la Dashboard calcola automaticamente il pannello **Rischio Quantitativo & Validazione Statistica** (`backend/app/services/quant/risk.py`):
+
+```mermaid
+flowchart LR
+    PH["Serie Storica Normalizzata<br/>(portfolio_history)"] --> SH["Sharpe & Lo (2002) t-stat"]
+    PH --> PSR["PSR / DSR & MinTRL"]
+    PH --> DD["Max Drawdown & Tempo Sott'acqua"]
+    PH --> TAIL["VaR / ES 95% (Storico vs Parametrico)"]
+    PH --> K["Tetto Half-Kelly"]
+```
+
+- **Sharpe Annualizzato & t-stat di Lo (2002)**: misura il rendimento corretto per la volatilità; il t-stat di Lo corregge l'eventuale autocorrelazione seriale dei rendimenti per evitare falsi positivi.
+- **Probabilistic Sharpe Ratio (PSR)**: probabilità statistica (da 0% a 100%) che il vero Sharpe sia superiore a zero, tenendo conto di asimmetria (*skewness*) e code grasse (*kurtosis*). Il badge sintetizza il verdetto in *Edge statisticamente solido* ($\text{PSR} \ge 97.5\%$ e $\ge 60$ osservazioni), *Promettente (non provato)* ($\text{PSR} \ge 80\%$) o *Nessuna evidenza di edge*.
+- **Max Drawdown & Durata sott'acqua**: flessione massima picco-valle della curva normalizzata e numero massimo di periodi consecutivi prima del recupero del picco precedente.
+- **VaR & Expected Shortfall (95%)**: confronto tra perdita giornaliera attesa nel peggior 5% dei casi calcolata empiricamente (*storico*) e sotto ipotesi normale (*parametrico*).
+- **Tetto Half-Kelly**: leva/dimensionamento massimo teorico suggerito ($f^* / 2$) per massimizzare la crescita composta contenendo il rischio di rovina.
+
+### Rischio di Portafoglio (Ledoit-Wolf)
+Nella pagina **Portafoglio**, quando le partecipazioni aperte dispongono di almeno **6 giorni** di snapshot giornalieri comuni, viene mostrato il pannello **Rischio di Portafoglio (Ledoit-Wolf)**:
+- **Volatilità Annualizzata**: confronta la volatilità effettiva del portafoglio (stimata tramite matrice di covarianza con *shrinkage* di Ledoit-Wolf) con la media ponderata delle volatilità dei singoli asset.
+- **Ratio di Diversificazione**: rapporto tra media delle volatilità individuali e volatilità di portafoglio ($> 1.0\text{x}$ indica beneficio reale dalla decorrelazione).
+- **Volatility Drag**: erosione annua del rendimento composto dovuta alla varianza ($\sigma^2 / 2$).
+- **Shrinkage $\delta$ & Condizionamento $\kappa$**: intensità della regolarizzazione applicata alla matrice di covarianza ($\delta \in [0, 1]$) e numero di condizionamento per valutare la stabilità numerica dei pesi.
