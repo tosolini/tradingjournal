@@ -1,4 +1,4 @@
-import shutil
+import json
 from pathlib import Path
 from uuid import uuid4
 
@@ -7,6 +7,50 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import settings
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_ANNOTATIONS_BYTES = 1 * 1024 * 1024  # 1 MB
+
+
+def _detect_image_type(data: bytes) -> tuple[str, str] | None:
+    """Verify image magic bytes and return (canonical_mime, canonical_extension)."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", ".jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif", ".gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    return None
+
+
+def _read_and_validate_image(file: UploadFile) -> tuple[bytes, str, str]:
+    """Read upload with size cap and verify both Content-Type and magic bytes."""
+    _require_allowed_image_type(file)
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = file.file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large. Maximum size is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+            )
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    detected = _detect_image_type(data)
+    if detected is None:
+        raise HTTPException(
+            status_code=415,
+            detail="Invalid image content. Allowed: PNG, JPEG, GIF, WebP.",
+        )
+    mime_type, ext = detected
+    return data, mime_type, ext
 
 
 def _resolve_media_path(path: str | Path) -> Path:
@@ -47,21 +91,19 @@ def upload_trade_image(
     if not trade or trade.user_id != current_user.id:
         raise localized_error(status_code=404, code="errors.trade_not_found", request=request)
 
-    _require_allowed_image_type(file)
+    raw_bytes, canonical_mime, canonical_ext = _read_and_validate_image(file)
 
     media_root = Path(settings.media_root)
     media_root.mkdir(parents=True, exist_ok=True)
-    suffix = Path(file.filename or "upload.bin").suffix
-    file_name = f"{uuid4().hex}{suffix}"
+    file_name = f"{uuid4().hex}{canonical_ext}"
     destination = media_root / file_name
 
-    with destination.open("wb") as out:
-        shutil.copyfileobj(file.file, out)
+    destination.write_bytes(raw_bytes)
 
     image = TradeImage(
         trade_id=trade_id,
         original_path=str(destination),
-        mime_type=file.content_type,
+        mime_type=canonical_mime,
     )
     db.add(image)
     db.commit()
@@ -92,14 +134,21 @@ def save_annotated_trade_image(
     if not trade or trade.user_id != current_user.id:
         raise localized_error(status_code=404, code="errors.trade_not_found", request=request)
 
-    _require_allowed_image_type(file)
+    raw_bytes, _, canonical_ext = _read_and_validate_image(file)
+
+    if annotations_json is not None:
+        if len(annotations_json.encode("utf-8")) > MAX_ANNOTATIONS_BYTES:
+            raise HTTPException(status_code=413, detail="annotations_json exceeds maximum allowed size.")
+        try:
+            json.loads(annotations_json)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="annotations_json must be valid JSON.") from exc
 
     media_root = Path(settings.media_root)
     media_root.mkdir(parents=True, exist_ok=True)
-    destination = media_root / f"{uuid4().hex}_annotated.png"
+    destination = media_root / f"{uuid4().hex}_annotated{canonical_ext}"
 
-    with destination.open("wb") as out:
-        shutil.copyfileobj(file.file, out)
+    destination.write_bytes(raw_bytes)
 
     if image.annotated_path:
         try:

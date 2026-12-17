@@ -1100,8 +1100,12 @@ export function SettingsPage() {
         <h2 className="mb-2 text-lg font-semibold">{t("settings.session.title")}</h2>
         <p className="mb-4 text-sm text-slate-400 dark:text-slate-900">{t("settings.session.description")}</p>
         <button
-          onClick={() => {
-            localStorage.removeItem("token");
+          onClick={async () => {
+            try {
+              await api("/api/auth/logout", { method: "POST" });
+            } catch {
+              // Ignore network errors when clearing local session state.
+            }
             localStorage.removeItem("must_change_password");
             navigate("/login");
           }}

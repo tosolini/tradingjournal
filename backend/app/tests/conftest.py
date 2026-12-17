@@ -15,6 +15,14 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
+from app.services.rate_limiter import auth_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_rate_limiter():
+    auth_rate_limiter.reset()
+    yield
+    auth_rate_limiter.reset()
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
@@ -49,6 +57,7 @@ def db():
         conn.execute(text("ALTER TABLE analysis_reports ADD COLUMN IF NOT EXISTS trade_id INTEGER REFERENCES trades(id) ON DELETE SET NULL;"))
         conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_open_time VARCHAR(8);"))
         conn.execute(text("ALTER TABLE exchanges ADD COLUMN IF NOT EXISTS extended_close_time VARCHAR(8);"))
+        conn.execute(text("ALTER TABLE trade_images ADD COLUMN IF NOT EXISTS annotations_json TEXT;"))
     session = TestingSession()
     yield session
     session.close()

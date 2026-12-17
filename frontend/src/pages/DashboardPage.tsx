@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
-import { AllAssetsPnlPoint, DashboardAllocation, DashboardKpis, MonthlyPnlPoint, PortfolioHistoryPoint, TradeStat, WeeklyPnlPoint, api, dashboardKpis } from "../lib/api";
+import { AllAssetsPnlPoint, DashboardAllocation, DashboardKpis, MonthlyPnlPoint, PortfolioHistoryPoint, StrategyHealthMetrics, TradeStat, WeeklyPnlPoint, api, dashboardKpis } from "../lib/api";
 import { useChartLabels } from "../lib/useChartLabels";
 import { DashboardSkeleton } from "../components/DashboardSkeleton";
 
@@ -1404,6 +1404,103 @@ function TradingEdgePanel({ kpis }: { kpis: DashboardKpis }) {
   );
 }
 
+function QuantRiskPanel({ metrics }: { metrics: StrategyHealthMetrics | null | undefined }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === "it" ? "it-IT" : "en-US";
+  if (!metrics) return null;
+
+  const verdictBadge =
+    metrics.verdict === "edge looks real"
+      ? {
+          label: t("dashboard.quant_verdict_real"),
+          cls: "bg-teal-500/15 text-teal-300 dark:bg-teal-100 dark:text-teal-800",
+        }
+      : metrics.verdict === "promising but unproven"
+        ? {
+            label: t("dashboard.quant_verdict_promising"),
+            cls: "bg-amber-500/15 text-amber-300 dark:bg-amber-100 dark:text-amber-800",
+          }
+        : {
+            label: t("dashboard.quant_verdict_none"),
+            cls: "bg-slate-800 text-slate-400 dark:bg-slate-200 dark:text-slate-600",
+          };
+
+  const fmtPct = (v: number) =>
+    `${(v * 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
+  return (
+    <Panel
+      title={t("dashboard.quant_risk_title")}
+      aside={
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_obs_label", { count: metrics.n_obs })}
+          </span>
+          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${verdictBadge.cls}`}>
+            {verdictBadge.label}
+          </span>
+        </div>
+      }
+    >
+      <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-800 dark:divide-slate-200 p-2">
+        <div className="p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_sharpe")}
+          </div>
+          <div className={`text-xl font-bold tabular-nums ${metrics.sharpe >= 1 ? "text-teal-300 dark:text-teal-700" : metrics.sharpe > 0 ? "text-slate-100 dark:text-slate-800" : "text-red-400 dark:text-red-600"}`}>
+            {metrics.sharpe.toFixed(2)}
+          </div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_sharpe_sub", {
+              lo: metrics.sharpe_t_stat_autocorr.toFixed(2),
+              psr: `${(metrics.psr * 100).toFixed(1)}%`,
+            })}
+          </p>
+        </div>
+
+        <div className="p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {t("dashboard.max_drawdown")}
+          </div>
+          <div className="text-xl font-bold tabular-nums text-red-400 dark:text-red-600">
+            -{fmtPct(metrics.max_drawdown)}
+          </div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_mdd_sub", { days: metrics.longest_drawdown_periods })}
+          </p>
+        </div>
+
+        <div className="p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_var_es")}
+          </div>
+          <div className="text-xl font-bold tabular-nums text-amber-300 dark:text-amber-700">
+            {fmtPct(metrics.historical_var)} / {fmtPct(metrics.historical_es)}
+          </div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_var_es_sub", {
+              pvar: fmtPct(metrics.parametric_var),
+              pes: fmtPct(metrics.parametric_es),
+            })}
+          </p>
+        </div>
+
+        <div className="p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_half_kelly")}
+          </div>
+          <div className={`text-xl font-bold tabular-nums ${metrics.kelly_half > 0 ? "text-teal-300 dark:text-teal-700" : "text-slate-400 dark:text-slate-500"}`}>
+            {metrics.kelly_half > 0 ? `${metrics.kelly_half.toFixed(2)}x` : "0.00x"}
+          </div>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            {t("dashboard.quant_full_kelly_sub", { full: metrics.kelly_full.toFixed(2) })}
+          </p>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 /* ─── Best & Worst Trades Highlight ── */
 function BestWorstTradesPanel({
   bestTrade,
@@ -1706,6 +1803,8 @@ export function DashboardPage() {
               currency={currency}
             />
           </section>
+
+          <QuantRiskPanel metrics={data?.risk_metrics} />
 
           <section className="grid gap-4 xl:grid-cols-3">
             <PeriodicPnlBars

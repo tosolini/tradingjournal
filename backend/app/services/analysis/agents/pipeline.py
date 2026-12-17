@@ -93,6 +93,7 @@ def run_agentic_analysis(
                     "market": bundle.market,
                     "current_price": bundle_dict["current_price"],
                     "technical_indicators": bundle_dict["technical"],
+                    "garch_volatility": (bundle_dict.get("quant_regime") or {}).get("garch"),
                 },
                 indent=2,
             )
@@ -125,6 +126,7 @@ def run_agentic_analysis(
                 {
                     "symbol": bundle.symbol,
                     "cyclical_analysis": bundle_dict["cyclical"],
+                    "quant_regime": bundle_dict.get("quant_regime"),
                 },
                 indent=2,
             )

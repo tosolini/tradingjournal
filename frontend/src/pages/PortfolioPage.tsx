@@ -22,6 +22,7 @@ import {
   fetchPortfolioDetails,
   fetchPortfolioExits,
   fetchPortfolioHistory,
+  fetchPortfolioRisk,
   fetchPortfolioSummary,
   updateHolding,
 } from "../lib/api";
@@ -1046,6 +1047,11 @@ export function PortfolioPage() {
     queryFn: () => fetchBondMetrics(),
   });
 
+  const { data: portfolioRisk } = useQuery({
+    queryKey: ["portfolio", "risk"],
+    queryFn: () => fetchPortfolioRisk(),
+  });
+
   const { data: bondCalendar } = useQuery<BondCalendarItem[]>({
     queryKey: ["bonds", "calendar"],
     queryFn: () => fetchBondCalendar(undefined, undefined, undefined, true),
@@ -1255,6 +1261,72 @@ export function PortfolioPage() {
               </article>
             ))}
           </section>
+
+          {portfolioRisk?.available && portfolioRisk.risk && (
+            <section className="card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-teal-200 dark:text-teal-900">
+                  {t("portfolio.risk_title")}
+                </h2>
+                <span className="text-xs font-mono text-slate-400 dark:text-slate-600">
+                  {portfolioRisk.symbols?.join(" · ")}
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_vol")}
+                  </div>
+                  <div className="mt-1 text-xl font-semibold text-slate-100 dark:text-slate-900">
+                    {(portfolioRisk.risk.portfolio_vol_annual * 100).toFixed(2)}%
+                  </div>
+                  <div className="text-xs text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_vol_sub", {
+                      avg: `${(portfolioRisk.risk.weighted_avg_asset_vol_annual * 100).toFixed(2)}%`,
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_div_ratio")}
+                  </div>
+                  <div className="mt-1 text-xl font-semibold text-teal-300 dark:text-teal-700">
+                    {portfolioRisk.risk.diversification_ratio.toFixed(2)}x
+                  </div>
+                  <div className="text-xs text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_div_sub", {
+                      assets: portfolioRisk.risk.n_assets,
+                      obs: portfolioRisk.risk.n_obs,
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_vol_drag")}
+                  </div>
+                  <div className="mt-1 text-xl font-semibold text-amber-300 dark:text-amber-700">
+                    -{(portfolioRisk.risk.volatility_drag * 100).toFixed(2)}%
+                  </div>
+                  <div className="text-xs text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_vol_drag_sub")}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_shrinkage")}
+                  </div>
+                  <div className="mt-1 text-xl font-semibold text-slate-100 dark:text-slate-900">
+                    {portfolioRisk.risk.shrinkage_delta.toFixed(2)}
+                  </div>
+                  <div className="text-xs text-slate-400 dark:text-slate-500">
+                    {t("portfolio.risk_shrinkage_sub", {
+                      cond: portfolioRisk.risk.condition_number ?? "—",
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
           <ChartPanel history={chartHistory} totalValue={totalValue} totalCost={totalCost} />
 

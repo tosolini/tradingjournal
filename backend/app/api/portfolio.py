@@ -21,6 +21,7 @@ from app.services.holding_exits import list_holding_exits, to_exit_response
 from app.services.portfolio import (
     get_holding_details,
     get_holding_price_history,
+    get_portfolio_risk_metrics,
     get_portfolio_summary,
     get_single_holding_detail,
     is_bond_instrument,
@@ -44,6 +45,15 @@ def portfolio_summary(
     current_user: User = Depends(get_current_user),
 ):
     return get_portfolio_summary(db, current_user.id, account_id)
+
+
+@router.get("/risk")
+def portfolio_risk(
+    account_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_portfolio_risk_metrics(db, current_user.id, account_id)
 
 
 @router.get("/exits", response_model=list[HoldingExitResponse])

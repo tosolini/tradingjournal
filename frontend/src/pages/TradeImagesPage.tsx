@@ -36,12 +36,11 @@ export function TradeImagesPage() {
   });
 
   const uploadFile = useCallback(async (fileToUpload: File) => {
-    const token = localStorage.getItem("token");
     const form = new FormData();
     form.append("file", fileToUpload);
     const response = await fetch(`${API_BASE}/api/uploads/trade/${tradeId}`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: "include",
       body: form,
     });
     if (!response.ok) {
@@ -235,7 +234,6 @@ export function TradeImagesPage() {
     if (!selectedImageId) {
       throw new Error(t("trade_images.errors.select_image_before_save"));
     }
-    const token = localStorage.getItem("token");
     const form = new FormData();
     form.append(
       "file",
@@ -247,7 +245,7 @@ export function TradeImagesPage() {
       `${API_BASE}/api/uploads/trade-images/${selectedImageId}/annotated`,
       {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: "include",
         body: form,
       }
     );

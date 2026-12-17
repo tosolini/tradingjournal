@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://tradejournal:tradejournal@db:5432/tradejournal"
     jwt_secret_key: str = "change-me"
     jwt_access_token_expire_minutes: int = 1440
+    cookie_secure: bool | None = None
+    auth_rate_limit_max_attempts: int = 10
+    auth_rate_limit_window_seconds: int = 900
+    allow_local_llm_urls: bool = True
     app_timezone: str = "Europe/Rome"
     market_close_cutoff: str = "17:30"
     snapshot_time: str = "23:55"
@@ -63,6 +67,17 @@ class Settings(BaseSettings):
                 "Disable seeding or set a random admin password."
             )
         return self
+
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() in {"production", "prod"}
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.is_production
 
 
 settings = Settings()

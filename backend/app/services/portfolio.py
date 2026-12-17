@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Account, Asset, CashLedgerEntry, Holding, PortfolioSnapshot, PositionDailySnapshot
 from app.services.price_provider import get_current_price
 from app.services.bonds import calculate_accrued_interest, calculate_ytm, get_applicable_rate_for_date
+from app.services.quant import compute_portfolio_risk, returns_from_values
 from app.schemas import (
     AllAssetsPnlPoint,
     BondDetailResponse,
@@ -829,3 +830,76 @@ def get_all_assets_pnl_series(
         prev_total = total_value
 
     return result
+
+
+def get_portfolio_risk_metrics(
+    db: Session, user_id: int, account_id: int | None = None
+) -> dict:
+    """Compute covariance-aware portfolio risk metrics from stored daily snapshots."""
+    holdings = get_holding_details(db, user_id, account_id)
+    val_by_symbol: dict[str, float] = {}
+    for h in holdings:
+        if h.market_value > Decimal("0"):
+            val_by_symbol[h.asset_symbol] = val_by_symbol.get(h.asset_symbol, 0.0) + float(h.market_value)
+
+    if not val_by_symbol:
+        return {"available": False, "reason": "No open holdings with positive market value"}
+
+    acc_query = select(Account.id).where(Account.user_id == user_id)
+    if account_id is not None:
+        acc_query = acc_query.where(Account.id == account_id)
+    account_ids = db.execute(acc_query).scalars().all()
+    if not account_ids:
+        return {"available": False, "reason": "No matching accounts"}
+
+    symbols = sorted(val_by_symbol.keys())
+    snaps = (
+        db.execute(
+            select(PositionDailySnapshot)
+            .where(
+                PositionDailySnapshot.account_id.in_(account_ids),
+                PositionDailySnapshot.symbol.in_(symbols),
+            )
+            .order_by(PositionDailySnapshot.snapshot_date.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    prices_by_sym: dict[str, dict[date, float]] = {sym: {} for sym in symbols}
+    for s in snaps:
+        if s.close_price > Decimal("0"):
+            prices_by_sym[s.symbol][s.snapshot_date] = float(s.close_price)
+
+    # Keep symbols with >= 6 snapshot dates so we have >= 5 return observations
+    eligible = [sym for sym in symbols if len(prices_by_sym[sym]) >= 6]
+    if not eligible:
+        return {"available": False, "reason": "Insufficient daily snapshot history (need >= 6 days)"}
+
+    common_dates = sorted(set.intersection(*(set(prices_by_sym[sym].keys()) for sym in eligible)))
+    if len(common_dates) < 6:
+        return {"available": False, "reason": "Insufficient overlapping snapshot dates"}
+
+    ret_cols = [
+        returns_from_values([prices_by_sym[sym][d] for d in common_dates])
+        for sym in eligible
+    ]
+    n_obs = min(len(col) for col in ret_cols)
+    if n_obs < 5:
+        return {"available": False, "reason": "Insufficient return observations"}
+
+    returns_matrix = [[col[i] for col in ret_cols] for i in range(n_obs)]
+    raw_weights = [val_by_symbol[sym] for sym in eligible]
+    total_w = sum(raw_weights)
+    norm_weights = [round(w / total_w, 6) for w in raw_weights] if total_w > 0 else []
+
+    risk = compute_portfolio_risk(returns_matrix, raw_weights, periods_per_year=252.0)
+    if risk is None:
+        return {"available": False, "reason": "Unable to compute covariance metrics"}
+
+    return {
+        "available": True,
+        "symbols": eligible,
+        "weights": norm_weights,
+        "risk": risk.to_dict(),
+    }

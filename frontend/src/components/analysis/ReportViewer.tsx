@@ -50,11 +50,12 @@ export const ReportViewer: React.FC<ReportViewerProps> = ({ report }) => {
 
   const dateLocale = (i18n.resolvedLanguage || i18n.language || "en").startsWith("it") ? "it-IT" : "en-US";
 
-  // Extract cyclical metrics if present in data snapshot
+  // Extract cyclical & quant_regime metrics if present in data snapshot
   const cyclicalSnapshot = (report.data_snapshot?.cyclical as Record<string, unknown>) || {};
   const hurstVal = typeof cyclicalSnapshot.hurst_exponent === "number" ? cyclicalSnapshot.hurst_exponent : null;
   const regimeVal = typeof cyclicalSnapshot.regime === "string" ? cyclicalSnapshot.regime : null;
   const dominantCycles = Array.isArray(cyclicalSnapshot.dominant_cycles) ? cyclicalSnapshot.dominant_cycles : [];
+  const quantRegime = (report.data_snapshot?.quant_regime as Record<string, any>) || null;
 
   // Extract trade context if present
   const tradeCtx = (report.data_snapshot?.trade_context as Record<string, any>) || null;
@@ -146,6 +147,25 @@ export const ReportViewer: React.FC<ReportViewerProps> = ({ report }) => {
                 <span className="text-xs uppercase font-medium text-slate-400 block">{t("analysis.viewer.hurst_exponent")}</span>
                 <span className="text-lg font-bold text-sky-400">{hurstVal.toFixed(2)}</span>
                 <span className="text-[11px] block text-slate-400 capitalize">{regimeVal?.replace("_", " ")}</span>
+              </div>
+            )}
+            {quantRegime?.available && quantRegime.hmm && (
+              <div className="text-center px-4 py-2 rounded-lg bg-slate-800/60 border border-slate-700/50">
+                <span className="text-xs uppercase font-medium text-slate-400 block">{t("analysis.viewer.cyclical.hmm_title")}</span>
+                <span
+                  className={`text-sm font-bold block mt-0.5 ${
+                    quantRegime.hmm.current_regime === "bullish_or_growth"
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }`}
+                >
+                  {quantRegime.hmm.current_regime === "bullish_or_growth"
+                    ? t("analysis.viewer.cyclical.hmm_bullish")
+                    : t("analysis.viewer.cyclical.hmm_bearish")}
+                </span>
+                <span className="text-[11px] block text-slate-400">
+                  {((quantRegime.hmm.current_prob ?? 0) * 100).toFixed(0)}%
+                </span>
               </div>
             )}
             <div className="flex flex-col items-center">
@@ -424,6 +444,79 @@ export const ReportViewer: React.FC<ReportViewerProps> = ({ report }) => {
               )}
             </div>
           </div>
+
+          {quantRegime?.available && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {quantRegime.hmm && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                  <span className="text-xs uppercase font-medium text-slate-400 block mb-1">
+                    {t("analysis.viewer.cyclical.hmm_title")}
+                  </span>
+                  <span
+                    className={`text-xl font-extrabold ${
+                      quantRegime.hmm.current_regime === "bullish_or_growth"
+                        ? "text-emerald-400"
+                        : "text-rose-400"
+                    }`}
+                  >
+                    {quantRegime.hmm.current_regime === "bullish_or_growth"
+                      ? t("analysis.viewer.cyclical.hmm_bullish")
+                      : t("analysis.viewer.cyclical.hmm_bearish")}
+                  </span>
+                  <p className="text-xs text-slate-400 mt-2">
+                    {t("analysis.viewer.cyclical.hmm_prob", {
+                      prob: ((quantRegime.hmm.current_prob ?? 0) * 100).toFixed(1),
+                    })}
+                  </p>
+                </div>
+              )}
+
+              {quantRegime.garch && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                  <span className="text-xs uppercase font-medium text-slate-400 block mb-1">
+                    {t("analysis.viewer.cyclical.garch_title")}
+                  </span>
+                  <span className="text-2xl font-extrabold text-amber-400">
+                    {((quantRegime.garch.vol_1d_annual ?? 0) * 100).toFixed(1)}%
+                  </span>
+                  <p className="text-xs text-slate-400 mt-2">
+                    {t("analysis.viewer.cyclical.garch_sub", {
+                      vol5d: `${((quantRegime.garch.vol_5d_annual ?? 0) * 100).toFixed(1)}%`,
+                      volLr: `${((quantRegime.garch.long_run_vol_annual ?? 0) * 100).toFixed(1)}%`,
+                    })}
+                  </p>
+                </div>
+              )}
+
+              {quantRegime.adf && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                  <span className="text-xs uppercase font-medium text-slate-400 block mb-1">
+                    {t("analysis.viewer.cyclical.adf_title")}
+                  </span>
+                  <span
+                    className={`text-lg font-extrabold ${
+                      quantRegime.adf.stationary_5pct ? "text-teal-400" : "text-slate-200"
+                    }`}
+                  >
+                    {quantRegime.adf.stationary_5pct
+                      ? t("analysis.viewer.cyclical.adf_stationary", {
+                          stat: Number(quantRegime.adf.stat).toFixed(2),
+                        })
+                      : t("analysis.viewer.cyclical.adf_non_stationary", {
+                          stat: Number(quantRegime.adf.stat).toFixed(2),
+                        })}
+                  </span>
+                  <p className="text-xs text-slate-400 mt-2">
+                    {quantRegime.mean_reversion_half_life_bars != null
+                      ? t("analysis.viewer.cyclical.half_life_sub", {
+                          bars: quantRegime.mean_reversion_half_life_bars,
+                        })
+                      : t("analysis.viewer.cyclical.half_life_none")}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Interactive Cyclical Candlestick & FFT Harmonic Wave Chart */}
           <AnalysisInteractiveChart

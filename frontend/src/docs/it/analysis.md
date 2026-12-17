@@ -103,3 +103,27 @@ Non è necessario modificare file di sistema o riavviare Docker per abilitare l'
 5. Clicca su **💾 Salva configurazione AI**: le credenziali vengono memorizzate nelle preferenze utente nel tuo database protetto.
 
 > **Nota per amministratori di sistema**: Se desideri impostare credenziali predefinite per l'intera istanza, consulta il file `.env.example` alle voci `ANALYSIS_LLM_PROVIDER`, `ANALYSIS_LLM_MODEL`, `ANALYSIS_API_KEY` e `ANALYSIS_BASE_URL`. Le preferenze personali dell'utente hanno sempre la precedenza sul file `.env`.
+
+
+---
+
+## Regime Quantitativo & Volatilità Avanzata (GARCH, ADF, HMM)
+
+Oltre all'esponente di Hurst e alla decomposizione spettrale FFT, la pipeline di Analisi AI calcola in un unico passaggio (`compute_market_regime_intelligence`) quattro indicatori quantitativi probabilistici visibili nella testata del report e nella tab **Analisi Ciclica**:
+
+```mermaid
+flowchart LR
+    OHLCV["Storico OHLCV (2 anni)"] --> SEAM["compute_market_regime_intelligence"]
+    SEAM --> CYC["Hurst + FFT + Onda Armonica"]
+    SEAM --> HMM["Gaussian HMM (2 Stati)<br/>Regime + Probabilità"]
+    SEAM --> GARCH["GARCH(1,1)<br/>Volatilità attesa 1g / 5g"]
+    SEAM --> ADF["Test ADF & Half-Life<br/>Stazionarietà + Mean Reversion"]
+    CYC --> AGENTS["Agenti Technical · Cyclical · Bear"]
+    HMM --> AGENTS
+    GARCH --> AGENTS
+    ADF --> AGENTS
+```
+
+1. **Regime HMM (2 Stati — Hidden Markov Model Gaussiano)**: classifica in modo causale (senza look-ahead) lo stato latente corrente dei rendimenti tra **Rialzista / Crescita** e **Ribassista / Difensivo**, mostrando la probabilità corrente e la durata attesa in barre.
+2. **Volatilità GARCH(1,1)**: stima via Maximum Likelihood la volatilità annualizzata attesa a **1 giorno** e **5 giorni**, confrontandola con la volatilità di lungo periodo per individuare fasi di *volatility clustering* o compressione.
+3. **Stazionarietà ADF & Half-Life**: il test *Augmented Dickey-Fuller* verifica se la serie dei log-prezzi mostra stazionarietà statistica, mentre l'*Half-Life* misura in quante barre un'oscillazione tende a dimezzare la propria deviazione dalla media.

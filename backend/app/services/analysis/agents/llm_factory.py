@@ -8,6 +8,7 @@ import requests
 
 from app.config import settings
 from app.i18n import translate_locale
+from app.services.ssrf import validate_external_url
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +42,11 @@ class MockChatClient(BaseChatClient):
 class OpenAIChatClient(BaseChatClient):
     """Client for OpenAI and any OpenAI-compatible API (Ollama, Groq, OpenRouter)."""
 
-    def __init__(self, api_key: str, model: str, base_url: Optional[str] = None):
+    def __init__(self, api_key: str, model: str, base_url: Optional[str] = None, allow_private: bool = False):
         self.api_key = api_key or "no-key"
         self.model = model
-        self.base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        raw_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        self.base_url = validate_external_url(raw_url, allow_private=allow_private)
 
     def generate(self, system_prompt: str, user_prompt: str, temperature: float = 0.2) -> str:
         url = f"{self.base_url}/chat/completions"
@@ -62,7 +64,7 @@ class OpenAIChatClient(BaseChatClient):
             ],
             "temperature": temperature,
         }
-        resp = requests.post(url, headers=headers, json=payload, timeout=60)
+        resp = requests.post(url, headers=headers, json=payload, timeout=60, allow_redirects=False)
         resp.raise_for_status()
         data = resp.json()
         return data["choices"][0]["message"]["content"]
@@ -91,7 +93,7 @@ class GeminiChatClient(BaseChatClient):
                 "temperature": temperature,
             },
         }
-        resp = requests.post(url, headers=headers, json=payload, timeout=60)
+        resp = requests.post(url, headers=headers, json=payload, timeout=60, allow_redirects=False)
         resp.raise_for_status()
         data = resp.json()
         candidates = data.get("candidates", [])
@@ -121,7 +123,7 @@ class AnthropicChatClient(BaseChatClient):
             "max_tokens": 4096,
             "temperature": temperature,
         }
-        resp = requests.post(url, headers=headers, json=payload, timeout=60)
+        resp = requests.post(url, headers=headers, json=payload, timeout=60, allow_redirects=False)
         resp.raise_for_status()
         data = resp.json()
         return data["content"][0]["text"]
@@ -158,7 +160,12 @@ def get_llm_client(
     elif prov == "ollama":
         ollama_url = b_url or "http://localhost:11434/v1"
         effective_key = key or "ollama"
-        return OpenAIChatClient(api_key=effective_key, model=mod or "llama3.2", base_url=ollama_url)
+        return OpenAIChatClient(
+            api_key=effective_key,
+            model=mod or "llama3.2",
+            base_url=ollama_url,
+            allow_private=settings.allow_local_llm_urls,
+        )
 
     elif prov == "openai":
         if not key:
@@ -254,7 +261,10 @@ def test_llm_connection(
             eff_model = (model or settings.analysis_llm_model or "").strip()
             if not eff_model:
                 return False, None, _tr("test.connection_failed"), _tr("test.missing_model")
-            eff_base_url = (base_url or settings.analysis_base_url or "https://api.openai.com/v1").rstrip("/")
+            eff_base_url = validate_external_url(
+                (base_url or settings.analysis_base_url or "https://api.openai.com/v1").rstrip("/"),
+                allow_private=False,
+            )
             url = f"{eff_base_url}/chat/completions"
             headers = {
                 "Authorization": f"Bearer {effective_key}",
@@ -265,7 +275,7 @@ def test_llm_connection(
                 "messages": [{"role": "user", "content": "Ping"}],
                 "max_tokens": 5,
             }
-            resp = requests.post(url, headers=headers, json=payload, timeout=12)
+            resp = requests.post(url, headers=headers, json=payload, timeout=12, allow_redirects=False)
             latency_ms = int((time.perf_counter() - t_start) * 1000)
             if resp.status_code == 200:
                 return True, latency_ms, _tr("test.success", provider="OpenAI", model=eff_model), None
@@ -309,7 +319,10 @@ def test_llm_connection(
                 return False, latency_ms, _tr("test.api_error", provider="Anthropic"), f"HTTP {resp.status_code}: {err_detail}"
 
         elif prov == "ollama":
-            eff_base_url = (base_url or settings.analysis_base_url or "http://localhost:11434").rstrip("/")
+            eff_base_url = validate_external_url(
+                (base_url or settings.analysis_base_url or "http://localhost:11434").rstrip("/"),
+                allow_private=settings.allow_local_llm_urls,
+            )
             headers = {}
             if effective_key and effective_key.lower() != "ollama":
                 headers["Authorization"] = f"Bearer {effective_key}"
@@ -323,7 +336,13 @@ def test_llm_connection(
                     "max_tokens": 5,
                 }
                 try:
-                    resp = requests.post(chat_url, headers={"Content-Type": "application/json", **headers}, json=payload, timeout=12)
+                    resp = requests.post(
+                        chat_url,
+                        headers={"Content-Type": "application/json", **headers},
+                        json=payload,
+                        timeout=12,
+                        allow_redirects=False,
+                    )
                     latency_ms = int((time.perf_counter() - t_start) * 1000)
                     if resp.status_code == 200:
                         return True, latency_ms, _tr("test.success_ollama", url=eff_base_url), None
@@ -336,7 +355,7 @@ def test_llm_connection(
             root_url = eff_base_url[:-3] if eff_base_url.endswith("/v1") else eff_base_url
             tags_url = f"{root_url}/api/tags"
             try:
-                resp = requests.get(tags_url, headers=headers, timeout=6)
+                resp = requests.get(tags_url, headers=headers, timeout=6, allow_redirects=False)
                 latency_ms = int((time.perf_counter() - t_start) * 1000)
                 if resp.status_code == 200:
                     return True, latency_ms, _tr("test.success_ollama", url=root_url), None
@@ -351,7 +370,10 @@ def test_llm_connection(
             eff_model = (model or settings.analysis_llm_model or "").strip()
             if not eff_model:
                 return False, None, _tr("test.connection_failed"), _tr("test.missing_model")
-            eff_base_url = (base_url or settings.analysis_base_url or "https://openrouter.ai/api/v1").rstrip("/")
+            eff_base_url = validate_external_url(
+                (base_url or settings.analysis_base_url or "https://openrouter.ai/api/v1").rstrip("/"),
+                allow_private=False,
+            )
             url = f"{eff_base_url}/chat/completions"
             headers = {
                 "Authorization": f"Bearer {effective_key}",
@@ -364,7 +386,7 @@ def test_llm_connection(
                 "messages": [{"role": "user", "content": "Ping"}],
                 "max_tokens": 5,
             }
-            resp = requests.post(url, headers=headers, json=payload, timeout=12)
+            resp = requests.post(url, headers=headers, json=payload, timeout=12, allow_redirects=False)
             latency_ms = int((time.perf_counter() - t_start) * 1000)
             if resp.status_code == 200:
                 return True, latency_ms, _tr("test.success", provider="OpenRouter", model=eff_model), None

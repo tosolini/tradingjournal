@@ -8,6 +8,7 @@ import {
   AnalysisReportSummary,
 } from "../../lib/api";
 import { ReportViewer } from "./ReportViewer";
+import { ConfirmModal } from "../ConfirmModal";
 import { useToast } from "../../contexts/ToastContext";
 import {
   AlertCircleIcon,
@@ -44,6 +45,10 @@ export const AnalysisHistoryView: React.FC<Props> = ({
   // Purge Modal State
   const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
   const [purgeOption, setPurgeOption] = useState<"older_30" | "failed" | "all">("older_30");
+  const [isPurgeAllConfirmOpen, setIsPurgeAllConfirmOpen] = useState(false);
+
+  // Single Delete Modal State
+  const [deletePendingId, setDeletePendingId] = useState<number | null>(null);
 
   // Fetch full history list
   const { data: history = [], isLoading: historyLoading } = useQuery<AnalysisReportSummary[]>({
@@ -162,9 +167,7 @@ export const AnalysisHistoryView: React.FC<Props> = ({
     } else if (purgeOption === "failed") {
       purgeMutation.mutate({ only_failed: true });
     } else if (purgeOption === "all") {
-      if (window.confirm(t("analysis.history.purge_opt_all_sub"))) {
-        purgeMutation.mutate({ all_reports: true });
-      }
+      setIsPurgeAllConfirmOpen(true);
     }
   };
 
@@ -172,6 +175,20 @@ export const AnalysisHistoryView: React.FC<Props> = ({
   const isReportStale = (createdAt: string) => {
     return now.getTime() - new Date(createdAt).getTime() > thirtyDaysMs;
   };
+
+  const deleteConfirmModal = deletePendingId !== null && (
+    <ConfirmModal
+      message={t("analysis.history.delete_confirm_msg")}
+      confirmLabel={t("common.delete")}
+      onConfirm={() => {
+        deleteMutation.mutate(deletePendingId, {
+          onSettled: () => setDeletePendingId(null),
+        });
+      }}
+      onCancel={() => setDeletePendingId(null)}
+      isPending={deleteMutation.isPending}
+    />
+  );
 
   // If viewing a single report from history:
   if (selectedReportId) {
@@ -221,11 +238,7 @@ export const AnalysisHistoryView: React.FC<Props> = ({
 
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm(t("analysis.history.delete_confirm_msg"))) {
-                    deleteMutation.mutate(reportDetail.id);
-                  }
-                }}
+                onClick={() => setDeletePendingId(reportDetail.id)}
                 disabled={deleteMutation.isPending}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold transition-all cursor-pointer"
               >
@@ -282,6 +295,7 @@ export const AnalysisHistoryView: React.FC<Props> = ({
         ) : reportDetail ? (
           <ReportViewer report={reportDetail} />
         ) : null}
+        {deleteConfirmModal}
       </div>
     );
   }
@@ -583,11 +597,7 @@ export const AnalysisHistoryView: React.FC<Props> = ({
 
                           <button
                             type="button"
-                            onClick={() => {
-                              if (window.confirm(t("analysis.history.delete_confirm_msg"))) {
-                                deleteMutation.mutate(rep.id);
-                              }
-                            }}
+                            onClick={() => setDeletePendingId(rep.id)}
                             className="px-2 py-1 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                             title={t("analysis.history.delete_btn")}
                           >
@@ -791,6 +801,23 @@ export const AnalysisHistoryView: React.FC<Props> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {deleteConfirmModal}
+
+      {isPurgeAllConfirmOpen && (
+        <ConfirmModal
+          message={t("analysis.history.purge_opt_all_sub")}
+          confirmLabel={t("analysis.history.purge_confirm_action")}
+          onConfirm={() => {
+            purgeMutation.mutate(
+              { all_reports: true },
+              { onSettled: () => setIsPurgeAllConfirmOpen(false) }
+            );
+          }}
+          onCancel={() => setIsPurgeAllConfirmOpen(false)}
+          isPending={purgeMutation.isPending}
+        />
       )}
     </div>
   );

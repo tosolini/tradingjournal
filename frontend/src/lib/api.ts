@@ -196,20 +196,18 @@ function parseXhrError(xhr: XMLHttpRequest): ApiError {
 
 function xhrRequest<T>(method: string, path: string, body?: string | FormData): Promise<T> {
   return new Promise((resolve, reject) => {
-    const token = localStorage.getItem("token");
     const locale = i18n.resolvedLanguage || i18n.language || "en";
     const url = API_BASE + path;
     const xhr = new XMLHttpRequest();
     xhr.open(method, url, true);
+    xhr.withCredentials = true;
     // Don't set Content-Type for FormData — browser sets it automatically with boundary
     if (!(body instanceof FormData)) {
       xhr.setRequestHeader("Content-Type", "application/json");
     }
     xhr.setRequestHeader("Accept-Language", locale);
-    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.onload = () => {
       if (xhr.status === 401) {
-        localStorage.removeItem("token");
         if (!window.location.pathname.startsWith("/login")) {
           window.location.replace("/login");
         }
@@ -242,6 +240,12 @@ export async function login(username_or_email: string, password: string) {
   return api<{ access_token: string; must_change_password?: boolean }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username_or_email, password }),
+  });
+}
+
+export async function logout() {
+  return api<{ ok: boolean }>("/api/auth/logout", {
+    method: "POST",
   });
 }
 
@@ -617,9 +621,8 @@ export type PortfolioHistoryPoint = {
 };
 
 export async function fetchTradeImageBlobUrl(imageId: number, variant: "original" | "annotated" = "original") {
-  const token = localStorage.getItem("token");
   const response = await fetch(`${API_BASE}/api/uploads/trade-images/${imageId}/content?variant=${variant}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
     cache: "no-store",
   });
   if (!response.ok) {
@@ -721,10 +724,9 @@ export async function downloadBondCalendarIcs(params?: {
   if (params?.flowType) q.set("flow_type", params.flowType);
   if (params?.aggregate !== undefined) q.set("aggregate", String(params.aggregate));
 
-  const token = localStorage.getItem("token");
   const qs = q.toString();
   const response = await fetch(`${API_BASE}/api/bonds/calendar.ics${qs ? `?${qs}` : ""}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
   });
   if (!response.ok) throw await parseApiError(response);
   const blob = await response.blob();
@@ -796,6 +798,33 @@ export function fetchPortfolioDetails(accountId?: number): Promise<HoldingDetail
 export function fetchPortfolioSummary(accountId?: number): Promise<PortfolioSummary[]> {
   const params = accountId ? `?account_id=${accountId}` : "";
   return api(`/api/portfolio/summary${params}`);
+}
+
+export type PortfolioRiskDetails = {
+  n_obs: number;
+  n_assets: number;
+  portfolio_vol_annual: number;
+  weighted_avg_asset_vol_annual: number;
+  diversification_ratio: number;
+  volatility_drag: number;
+  shrinkage_delta: number;
+  condition_number: number | null;
+  min_variance_weights: number[] | null;
+  beta: number | null;
+  alpha: number | null;
+};
+
+export type PortfolioRiskResponse = {
+  available: boolean;
+  reason?: string;
+  symbols?: string[];
+  weights?: number[];
+  risk?: PortfolioRiskDetails;
+};
+
+export function fetchPortfolioRisk(accountId?: number): Promise<PortfolioRiskResponse> {
+  const params = accountId ? `?account_id=${accountId}` : "";
+  return api(`/api/portfolio/risk${params}`);
 }
 
 export function fetchPortfolioHistory(accountId?: number): Promise<PortfolioHistoryPoint[]> {
@@ -961,6 +990,34 @@ export type DashboardAllocation = {
   holding_id?: number | null;
   trade_id?: number | null;
 };
+export type StrategyHealthMetrics = {
+  n_obs: number;
+  n_trials: number;
+  ann_return: number;
+  cagr: number;
+  ann_vol: number;
+  sharpe: number;
+  sharpe_t_stat: number;
+  sharpe_t_stat_autocorr: number;
+  sharpe_p_value: number;
+  psr: number;
+  dsr: number | null;
+  min_track_record: number | null;
+  max_drawdown: number;
+  longest_drawdown_periods: number;
+  confidence: number;
+  parametric_var: number;
+  historical_var: number;
+  parametric_es: number;
+  historical_es: number;
+  skew: number;
+  kurtosis: number;
+  kelly_full: number;
+  kelly_half: number;
+  verdict: "edge looks real" | "promising but unproven" | "no evidence of edge" | string;
+  reasons: string[];
+};
+
 export type DashboardKpis = {
   trade_count: number;
   wins: number;
@@ -997,6 +1054,7 @@ export type DashboardKpis = {
   all_assets_daily_pnl: AllAssetsPnlPoint[];
   asset_allocation: DashboardAllocation[];
   asset_classes: DashboardAllocation[];
+  risk_metrics?: StrategyHealthMetrics | null;
 };
 
 export function dashboardKpis(): Promise<DashboardKpis> {
@@ -1005,9 +1063,8 @@ export function dashboardKpis(): Promise<DashboardKpis> {
 
 // ── Data Export / Import ────────────────────────────
 export async function exportAllData(): Promise<Blob> {
-  const token = localStorage.getItem("token");
   const response = await fetch(`${API_BASE}/api/data/export`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
   });
   if (!response.ok) throw await parseApiError(response);
   return response.blob();

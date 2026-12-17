@@ -9,14 +9,14 @@ This project is a personal trading journal application designed to help traders 
 - **Trade entry wizard** (6 steps) or a compact quick-trade form, with a live **Risk/Reward (R:R) calculator gauge**
 - **Command Palette (`Cmd+K` / `Ctrl+K`)** for universal keyboard navigation, quick trade entry, note creation, live ticker search and theme/language switching
 - Weighted-average PnL calculations with fee- and tax-aware net values
-- **Dashboard** with hero KPIs (including **Current Week PnL**), equity curve with **asset filtering** (Combined / Portfolio / Equities), weekend/closure normalization, robust month-boundary timeframe cutoff, continuous auto-fitting on resize, periodic PnL bar chart (**Monthly and Weekly toggle** with interactive hover tooltips), **Expectancy & Payoff (W/L) statistics**, **Best vs Worst Trade** comparison card, asset allocation and top trades
+- **Dashboard** with hero KPIs (including **Current Week PnL**), equity curve with **asset filtering** (Combined / Portfolio / Equities), weekend/closure normalization, robust month-boundary timeframe cutoff, continuous auto-fitting on resize, periodic PnL bar chart (**Monthly and Weekly toggle** with interactive hover tooltips), **Expectancy & Payoff (W/L) statistics**, **Quantitative Risk & Statistical Edge** (annualized Sharpe, Lo 2002 autocorrelation-adjusted t-stat, Probabilistic/Deflated Sharpe Ratio, Max Drawdown & underwater duration, historical vs parametric VaR/ES 95%, Half-Kelly ceiling), **Best vs Worst Trade** comparison card, asset allocation and top trades
 - **Unified Trading Calendar** with color-coded daily PnL badges, **Weekly Summary column** (Weekly PnL, W/L days ratio, trade count), monthly KPI summary banner, day-detail drawer, and markets Gantt chart
 - **Trades management & Detail Cockpit** with client-side pagination, date presets, and an overhauled **3-pillar financial overview** (Average Entry Price / PMC hero metric, 1st entry reference, live market quote with delta %, Take Profit / Stop Loss and visual R:R bar gauge), **execution sequence strip** with scale-in role badges (`★ 1st Entry`, `Increment #N` with price delta %, `Exit`), and integrated conditional **AI Coaching tab** directly inside trade dossiers
 - **Performance** page with portfolio value evolution, daily PnL and a color-coded monthly calendar
-- **Portfolio & Fixed Income Accounting** with dedicated bond parameters (`bond_type`, `maturity_date`, coupon schedules, step-up, bonus CUM), accrued interest (rateo passivo), net/gross YTM solver, Euronext live bond quote imports, coupon cash flow calendar, and a **dual-tone BaselineSeries spread chart** on holding details (green above Average Cost / PMC, red below)
+- **Portfolio & Fixed Income Accounting** with dedicated bond parameters (`bond_type`, `maturity_date`, coupon schedules, step-up, bonus CUM), accrued interest (rateo passivo), net/gross YTM solver, Euronext live bond quote imports, coupon cash flow calendar, **Portfolio Risk (Ledoit-Wolf shrinkage)** (annualized portfolio volatility, diversification ratio, volatility drag, condition number $\kappa$), and a **dual-tone BaselineSeries spread chart** on holding details (green above Average Cost / PMC, red below)
 - **Stock Scouting & Trade Ideas Engine** with automated price triggers, proximity percentage delta, lifecycle state machine (`watching` → `triggered` → `stale` → `closed` / `converted`), and one-click conversion into executed trades
 - **Unified Notifications & Alert Center** with real-time Take Profit & Stop Loss alerts for open trades (evaluating Long/Short positions against live prices), today's coupon distribution alerts, and upcoming bond maturity countdowns with multi-device persistent acknowledgment and category filtering
-- **Multi-Agent Asset Analysis & AI Coaching Engine** with streamlined 3-tab navigation prioritizing the historical analysis archive as default view, institutional dialectical debate (Technical, Fundamental/Equity Research, Cyclical/Hurst-FFT, Bull vs Bear adversarial debate, Lead Synthesis, and Personal Trading Coach with 1-10 scoring, behavioral bias alerts, and 1-click action conversion into scouting ideas or daily notes)
+- **Multi-Agent Asset Analysis & AI Coaching Engine** with streamlined 3-tab navigation prioritizing the historical analysis archive as default view, institutional dialectical debate (Technical with **GARCH(1,1)** volatility forecast, Fundamental/Equity Research, Cyclical/Hurst-FFT enriched with **2-State Gaussian HMM**, **ADF stationarity** and **Mean-Reversion Half-Life**, Bull vs Bear adversarial debate, Lead Synthesis, and Personal Trading Coach with 1-10 scoring, behavioral bias alerts, and 1-click action conversion into scouting ideas or daily notes)
 - **Interactive LLM Setup Wizard** in Settings with live connection testing (latency in ms), model presets, protected API keys, and multi-provider support: Google Gemini, OpenAI, Anthropic Claude, Ollama (100% private local), and Mock simulation
 - **Daily Notes & Psychology Journal** with an integrated, zero-dependency WYSIWYG editor (forced word-wrapping and line break safety), emotional mood tracker, and **trading discipline checklist** (pre/post-trade psychology)
 - **Chart Annotation Studio (`/trades/:id/images`)** powered by `react-konva` with a TradingView-inspired vertical drawing toolbar (Trendline, Horizontal Level, Arrow, Zone/Rectangle, Ellipse, Long/Short R:R Position Box, Highlighter, inline Text Notes), cursor-anchored zoom/pan, clipboard paste (`⌘V`/`Ctrl+V`), non-destructive vector persistence (`annotations_json`), "Save as new" snapshots, and full gallery management
@@ -38,8 +38,25 @@ The entire project is meant to be used on localhost or private networks. **Do no
 
 ## Current version
 
-- Backend: `0.3.4` (`backend/pyproject.toml`)
-- Frontend: `0.3.4` (`frontend/package.json`)
+- Backend: `0.3.5` (`backend/pyproject.toml`)
+- Frontend: `0.3.5` (`frontend/package.json`)
+
+## Quantitative Engine Architecture (`services/quant/`)
+
+TradingJournal includes an in-process quantitative risk and regime-detection engine (`backend/app/services/quant/`, selectively adapted under the MIT License from [`51bodila/quant-trading-math`](https://github.com/51bodila/quant-trading-math) using `numpy` and `scipy`):
+
+```mermaid
+flowchart TD
+    D["api/dashboard.py<br/>(Thin Router)"] --> DK["services/dashboard_kpis.py"]
+    DK -->|wealth-index returns| QR
+    P["services/portfolio.py<br/>(Snapshot Matrix)"] -->|aligned returns + weights| QR
+    DC["analysis/data_collector.py<br/>(OHLCV 2y)"] --> QREG
+    subgraph QUANT["services/quant/ (Deep Modules)"]
+        QR["risk.py<br/>Sharpe · Lo t-stat · PSR/DSR · MDD<br/>VaR/ES 95% · Half-Kelly · Ledoit-Wolf"]
+        QREG["regime.py<br/>Hurst/FFT + ADF + Half-Life<br/>GARCH(1,1) + 2-State Gaussian HMM"]
+    end
+    QREG -->|AnalysisDataBundle| AG["Multi-Agent Pipeline<br/>(Technical · Cyclical · Bear · Coach)"]
+```
 
 More details on change log and versioning strategy in the [changelog.md](changelog.md) file.
 

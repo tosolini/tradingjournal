@@ -14,6 +14,7 @@ import {
 } from "../lib/api";
 import { ReportViewer } from "../components/analysis/ReportViewer";
 import { AnalysisHistoryView } from "../components/analysis/AnalysisHistoryView";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { useToast } from "../contexts/ToastContext";
 import { SearchIcon } from "../components/icons";
 
@@ -43,6 +44,7 @@ export const AnalysisPage: React.FC = () => {
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [isSearchingTickers, setIsSearchingTickers] = useState<boolean>(false);
   const [activeReportId, setActiveReportId] = useState<number | null>(null);
+  const [deletePendingId, setDeletePendingId] = useState<number | null>(null);
 
   const autocompleteRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -713,11 +715,7 @@ export const AnalysisPage: React.FC = () => {
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm(t("analysis.display.confirm_delete"))) {
-                      deleteMutation.mutate(activeReport.id);
-                    }
-                  }}
+                  onClick={() => setDeletePendingId(activeReport.id)}
                   className="text-xs text-rose-400 hover:text-rose-300 hover:underline cursor-pointer"
                 >
                   {t("analysis.display.delete_report")}
@@ -726,6 +724,20 @@ export const AnalysisPage: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {deletePendingId !== null && (
+        <ConfirmModal
+          message={t("analysis.display.confirm_delete")}
+          confirmLabel={t("common.delete")}
+          onConfirm={() => {
+            deleteMutation.mutate(deletePendingId, {
+              onSettled: () => setDeletePendingId(null),
+            });
+          }}
+          onCancel={() => setDeletePendingId(null)}
+          isPending={deleteMutation.isPending}
+        />
       )}
     </div>
   );

@@ -25,7 +25,6 @@ export function LoginPage() {
     try {
       setError(null);
       const result = await login(data.username_or_email, data.password);
-      localStorage.setItem("token", result.access_token);
       localStorage.setItem("must_change_password", result.must_change_password ? "1" : "0");
       navigate(result.must_change_password ? "/onboarding" : "/");
     } catch (err) {
