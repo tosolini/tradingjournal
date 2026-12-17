@@ -1,11 +1,12 @@
 # Changelog
 
-## [0.3.5] - 2026-12-12
+## [0.3.5] - 2026-12-17
 
 - Quantitative Risk, Portfolio Covariance & Regime Intelligence (`services/quant/`, MIT-adapted from `51bodila/quant-trading-math` with `numpy` & `scipy`)
   - **Dashboard Quantitative Risk & Statistical Edge**: extracted `compute_dashboard_kpis` into `services/dashboard_kpis.py` and added `risk_metrics` (`evaluate_strategy_health`) with annualized Sharpe, Lo (2002) autocorrelation-adjusted t-stat, Probabilistic/Deflated Sharpe Ratio (PSR/DSR), MinTRL, Max Drawdown & underwater duration, historical vs parametric VaR/ES (95%), Half-Kelly ceiling, and verdict badge (`QuantRiskPanel` in `DashboardPage.tsx`).
   - **Portfolio Risk (Ledoit-Wolf Shrinkage)**: added `get_portfolio_risk_metrics` in `services/portfolio.py`, `GET /api/portfolio/risk`, and the Portfolio Risk panel in `PortfolioPage.tsx` (annualized volatility, diversification ratio, volatility drag, shrinkage $\delta$, condition number $\kappa$).
   - **Multi-Agent AI Regime & Volatility Intelligence**: unified `compute_market_regime_intelligence` in `services/quant/regime.py` combining Hurst/FFT with 2-state Gaussian HMM, GARCH(1,1) 1d/5d volatility forecast, ADF stationarity, and mean-reversion half-life; updated `prompts.py` (IT/EN) and `ReportViewer.tsx` (HMM hero badge + 3 cyclical regime cards).
+  - **Stability, UI Polish & Dependencies**: improved numerical stability in `risk.py` and `regime.py`, replaced native `window.confirm` dialogs with `ConfirmModal` in `AnalysisPage.tsx` and `AnalysisHistoryView.tsx`, and integrated Dependabot dependency updates (PRs #251–#259).
   - **Documentation & Version Bump**: updated `README.md`, IT/EN user guides (`dashboard.md`, `analysis.md`) with Mermaid architecture diagrams, and bumped version to `0.3.5` (Backend `0.3.5` / Frontend `0.3.5`).
 
 ## [0.3.4] - 2026-12-08
