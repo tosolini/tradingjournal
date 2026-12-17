@@ -196,20 +196,18 @@ function parseXhrError(xhr: XMLHttpRequest): ApiError {
 
 function xhrRequest<T>(method: string, path: string, body?: string | FormData): Promise<T> {
   return new Promise((resolve, reject) => {
-    const token = localStorage.getItem("token");
     const locale = i18n.resolvedLanguage || i18n.language || "en";
     const url = API_BASE + path;
     const xhr = new XMLHttpRequest();
     xhr.open(method, url, true);
+    xhr.withCredentials = true;
     // Don't set Content-Type for FormData — browser sets it automatically with boundary
     if (!(body instanceof FormData)) {
       xhr.setRequestHeader("Content-Type", "application/json");
     }
     xhr.setRequestHeader("Accept-Language", locale);
-    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.onload = () => {
       if (xhr.status === 401) {
-        localStorage.removeItem("token");
         if (!window.location.pathname.startsWith("/login")) {
           window.location.replace("/login");
         }
@@ -242,6 +240,12 @@ export async function login(username_or_email: string, password: string) {
   return api<{ access_token: string; must_change_password?: boolean }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username_or_email, password }),
+  });
+}
+
+export async function logout() {
+  return api<{ ok: boolean }>("/api/auth/logout", {
+    method: "POST",
   });
 }
 
@@ -617,9 +621,8 @@ export type PortfolioHistoryPoint = {
 };
 
 export async function fetchTradeImageBlobUrl(imageId: number, variant: "original" | "annotated" = "original") {
-  const token = localStorage.getItem("token");
   const response = await fetch(`${API_BASE}/api/uploads/trade-images/${imageId}/content?variant=${variant}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
     cache: "no-store",
   });
   if (!response.ok) {
@@ -721,10 +724,9 @@ export async function downloadBondCalendarIcs(params?: {
   if (params?.flowType) q.set("flow_type", params.flowType);
   if (params?.aggregate !== undefined) q.set("aggregate", String(params.aggregate));
 
-  const token = localStorage.getItem("token");
   const qs = q.toString();
   const response = await fetch(`${API_BASE}/api/bonds/calendar.ics${qs ? `?${qs}` : ""}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
   });
   if (!response.ok) throw await parseApiError(response);
   const blob = await response.blob();
@@ -1061,9 +1063,8 @@ export function dashboardKpis(): Promise<DashboardKpis> {
 
 // ── Data Export / Import ────────────────────────────
 export async function exportAllData(): Promise<Blob> {
-  const token = localStorage.getItem("token");
   const response = await fetch(`${API_BASE}/api/data/export`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: "include",
   });
   if (!response.ok) throw await parseApiError(response);
   return response.blob();

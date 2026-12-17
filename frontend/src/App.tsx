@@ -24,10 +24,6 @@ import TickersPage from "./pages/TickersPage";
 import HelpPage from "./pages/HelpPage";
 
 function Protected({ children }: { children: JSX.Element }) {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
   return children;
 }
 

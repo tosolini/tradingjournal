@@ -15,6 +15,14 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
+from app.services.rate_limiter import auth_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_rate_limiter():
+    auth_rate_limiter.reset()
+    yield
+    auth_rate_limiter.reset()
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",

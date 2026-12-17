@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 import jwt
 from jwt.exceptions import InvalidTokenError as JWTError
@@ -12,16 +12,27 @@ from app.models import User
 from app.security import ALGORITHM
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+ACCESS_TOKEN_COOKIE = "access_token"
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+
+
+def _extract_token(request: Request | None, bearer_token: str | None) -> str | None:
+    if bearer_token:
+        return bearer_token
+    if request is not None:
+        return request.cookies.get(ACCESS_TOKEN_COOKIE)
+    return None
 
 
 def _resolve_user(
-    token: str, db: Session, enforce_password_current: bool
+    token: str | None, db: Session, enforce_password_current: bool
 ) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
     )
+    if not token:
+        raise credentials_exception
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[ALGORITHM])
         subject = payload.get("sub")
@@ -44,17 +55,21 @@ def _resolve_user(
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+    request: Request = None,  # type: ignore[assignment]
 ) -> User:
     """Authenticated, active user with onboarding (password change) completed."""
-    return _resolve_user(token, db, enforce_password_current=True)
+    return _resolve_user(_extract_token(request, token), db, enforce_password_current=True)
 
 
 def get_session_user(
-    token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+    request: Request = None,  # type: ignore[assignment]
 ) -> User:
     """Authenticated, active user allowed to complete onboarding (/me only)."""
-    return _resolve_user(token, db, enforce_password_current=False)
+    return _resolve_user(_extract_token(request, token), db, enforce_password_current=False)
 
 
 def get_admin_user(current_user: User = Depends(get_current_user)) -> User:
