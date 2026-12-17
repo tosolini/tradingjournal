@@ -194,7 +194,12 @@ def _fit_and_filter_hmm(
     # Causal forward filter using stationary prior
     eigvals, eigvecs = np.linalg.eig(P.T)
     stat_pi = np.abs(np.real(eigvecs[:, np.argmin(np.abs(eigvals - 1.0))]))
-    prior = stat_pi / stat_pi.sum()
+    pi_sum = float(stat_pi.sum())
+    prior = (
+        stat_pi / pi_sum
+        if pi_sum > 0.0 and np.all(np.isfinite(stat_pi))
+        else np.full(k, 1.0 / k)
+    )
     lik_all = np.maximum(_gauss(returns, mu, sd), 1e-300)
     post = prior
     for t in range(n):

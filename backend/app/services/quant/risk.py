@@ -146,13 +146,13 @@ def _min_track_record_length(
 
 def _drawdown_stats(r: np.ndarray) -> tuple[float, int]:
     """Max drawdown (positive fraction) and longest time under water (periods)."""
-    equity = np.concatenate([[1.0], np.cumprod(1.0 + r)])
-    peaks = np.maximum.accumulate(equity)
-    dd = np.where(peaks > 0.0, (peaks - equity) / peaks, 0.0)
+    log_equity = np.concatenate([[0.0], np.cumsum(np.log1p(r))])
+    log_peaks = np.maximum.accumulate(log_equity)
+    dd = 1.0 - np.exp(log_equity - log_peaks)
     mdd = float(np.max(dd))
     longest = run = 0
-    for e, p in zip(equity[1:], peaks[1:]):
-        run = run + 1 if e < p else 0
+    for le, lp in zip(log_equity[1:], log_peaks[1:]):
+        run = run + 1 if le < lp else 0
         longest = max(longest, run)
     return mdd, int(longest)
 
@@ -207,8 +207,10 @@ def evaluate_strategy_health(
     t_autocorr = _sharpe_t_stat_autocorr(r)
     p_val = float(2.0 * stats.norm.sf(abs(t_stat)))
 
-    skew = float(stats.skew(r, bias=False)) if n > 2 else 0.0
-    kurt = float(stats.kurtosis(r, fisher=False, bias=False)) if n > 3 else 3.0
+    skew_raw = float(stats.skew(r, bias=False)) if n > 2 else 0.0
+    kurt_raw = float(stats.kurtosis(r, fisher=False, bias=False)) if n > 3 else 3.0
+    skew = skew_raw if math.isfinite(skew_raw) else 0.0
+    kurt = kurt_raw if math.isfinite(kurt_raw) else 3.0
 
     def _safe_psr(bench: float) -> float:
         try:
@@ -248,7 +250,10 @@ def evaluate_strategy_health(
     mu_a = float(np.mean(r) * ppy)
     vol_a = float(sd * math.sqrt(ppy))
     kelly = float((mu_a - risk_free) / (vol_a**2)) if vol_a > 0 else 0.0
-    cagr = float(np.prod(1.0 + r) ** (ppy / n) - 1.0)
+    log_cagr = float(np.mean(np.log1p(r))) * ppy
+    if not math.isfinite(log_cagr) or log_cagr > 700.0:
+        return None
+    cagr = math.expm1(log_cagr)
 
     gate = dsr if dsr is not None else psr
     if (

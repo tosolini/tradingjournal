@@ -23,6 +23,11 @@ def test_evaluate_strategy_health_edge_cases_return_none():
     assert evaluate_strategy_health([0.0] * 20) is None
     assert evaluate_strategy_health([0.01, float("nan")] + [0.01] * 10) is None
     assert evaluate_strategy_health([0.01] * 10 + [-1.0]) is None
+    # Extreme returns that would overflow np.prod(1 + r) must stay finite or return None
+    long_extreme = evaluate_strategy_health([5.0, 6.0] * 200, periods_per_year=252.0)
+    assert long_extreme is not None
+    assert math.isfinite(long_extreme.cagr) and math.isfinite(long_extreme.max_drawdown)
+    assert evaluate_strategy_health([20.0, 21.0] * 10, periods_per_year=252.0) is None
 
 
 def test_evaluate_strategy_health_positive_edge_and_deflation():
