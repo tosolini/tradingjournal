@@ -308,6 +308,7 @@
       "base_url_label": "Base URL Endpoint (opzionale)",
       "base_url_placeholder": "es. http://localhost:11434/v1 o http://host.docker.internal:11434/v1",
       "base_url_hint": "Necessario per Ollama o server compatibili OpenAI su host/rete locale.",
+      "base_url_hint_cloud": "Opzionale: lascia vuoto o mantieni il valore predefinito per usare l'endpoint ufficiale del provider, oppure inserisci un proxy personalizzato.",
       "test_connection": "Testa Connessione",
       "testing": "Verifica in corso...",
       "save": "Salva configurazione AI",

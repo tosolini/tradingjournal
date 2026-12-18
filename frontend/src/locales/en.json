@@ -308,6 +308,7 @@
       "base_url_label": "Base URL Endpoint (optional)",
       "base_url_placeholder": "e.g. http://localhost:11434/v1 or http://host.docker.internal:11434/v1",
       "base_url_hint": "Required for Ollama or custom OpenAI-compatible proxies on local networks.",
+      "base_url_hint_cloud": "Optional: leave empty or keep the default to use the official provider endpoint, or enter a custom proxy URL.",
       "test_connection": "Test Connection",
       "testing": "Testing connection...",
       "save": "Save AI Configuration",

@@ -26,6 +26,13 @@ interface ProviderPreset {
   allowsKey?: boolean;
 }
 
+const OLLAMA_PRESET_URLS = [
+  "http://localhost:11434/v1",
+  "http://host.docker.internal:8000/v1",
+  "http://host.docker.internal:11434/v1",
+  "http://127.0.0.1:8000/v1",
+];
+
 const PROVIDERS: ProviderPreset[] = [
   {
     id: "gemini",
@@ -33,6 +40,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.gemini_desc",
     linkKey: "settings.llm.gemini_link",
     linkUrl: "https://aistudio.google.com/app/apikey",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     requiresKey: true,
     allowsKey: true,
   },
@@ -42,6 +50,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.openai_desc",
     linkKey: "settings.llm.openai_link",
     linkUrl: "https://platform.openai.com/api-keys",
+    defaultBaseUrl: "https://api.openai.com/v1",
     requiresKey: true,
     allowsKey: true,
   },
@@ -51,6 +60,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.anthropic_desc",
     linkKey: "settings.llm.anthropic_link",
     linkUrl: "https://console.anthropic.com/settings/keys",
+    defaultBaseUrl: "https://api.anthropic.com/v1",
     requiresKey: true,
     allowsKey: true,
   },
@@ -142,9 +152,13 @@ export function LlmSettingsWizard() {
     setTestResult(null);
     setApiKey("");
     const def = PROVIDERS.find((p) => p.id === newProvId);
-    const isPrevDefault = !baseUrl || (prevDef?.defaultBaseUrl && baseUrl === prevDef.defaultBaseUrl);
-    if (isPrevDefault) {
-      setBaseUrl(def?.defaultBaseUrl || "");
+    const isPrevPresetOrDefault =
+      !baseUrl ||
+      (prevDef?.defaultBaseUrl && baseUrl === prevDef.defaultBaseUrl) ||
+      OLLAMA_PRESET_URLS.includes(baseUrl);
+    if (isPrevPresetOrDefault) {
+      const shouldPrefill = newProvId === "ollama" || newProvId === "openrouter" || newProvId === "opencode";
+      setBaseUrl(shouldPrefill ? def?.defaultBaseUrl || "" : "");
     }
   };
 
@@ -425,8 +439,14 @@ export function LlmSettingsWizard() {
               className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
             />
             <p className="mt-1.5 text-xs text-slate-400">
-              {t("settings.llm.base_url_hint")}{" "}
-              <span className="text-slate-300 font-medium">{t("settings.llm.docker_note")}</span>
+              {provider === "ollama" ? (
+                <>
+                  {t("settings.llm.base_url_hint")}{" "}
+                  <span className="text-slate-300 font-medium">{t("settings.llm.docker_note")}</span>
+                </>
+              ) : (
+                t("settings.llm.base_url_hint_cloud")
+              )}
             </p>
           </div>
         )}
