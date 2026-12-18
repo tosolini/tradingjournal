@@ -180,6 +180,13 @@ def get_llm_client(
         openrouter_url = b_url or "https://openrouter.ai/api/v1"
         return OpenAIChatClient(api_key=key, model=mod, base_url=openrouter_url)
 
+    elif prov == "opencode":
+        if not key:
+            logger.warning("OpenCode API key is not set; falling back to MockChatClient")
+            return MockChatClient(language=language)
+        opencode_url = b_url or "https://opencode.ai/inference/openai/v1"
+        return OpenAIChatClient(api_key=key, model=mod, base_url=opencode_url)
+
     # Default fallback
     return MockChatClient(language=language)
 
@@ -202,6 +209,52 @@ def get_user_llm_client(
         )
 
     return get_llm_client()
+
+
+def _test_openai_compatible_connection(
+    *,
+    provider_label: str,
+    default_base_url: str,
+    model: Optional[str],
+    api_key: Optional[str],
+    base_url: Optional[str],
+    t_start: float,
+    _tr: Any,
+    extra_headers: Optional[dict[str, str]] = None,
+) -> tuple[bool, Optional[int], str, Optional[str]]:
+    """Test connectivity for an OpenAI-compatible chat completions provider."""
+    if not api_key:
+        return False, None, _tr("test.connection_failed"), _tr("test.missing_api_key", provider=provider_label)
+    eff_model = (model or settings.analysis_llm_model or "").strip()
+    if not eff_model:
+        return False, None, _tr("test.connection_failed"), _tr("test.missing_model")
+    eff_base_url = validate_external_url(
+        (base_url or settings.analysis_base_url or default_base_url).rstrip("/"),
+        allow_private=False,
+    )
+    url = f"{eff_base_url}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        **(extra_headers or {}),
+    }
+    payload = {
+        "model": eff_model,
+        "messages": [{"role": "user", "content": "Ping"}],
+        "max_tokens": 5,
+    }
+    resp = requests.post(url, headers=headers, json=payload, timeout=12, allow_redirects=False)
+    latency_ms = int((time.perf_counter() - t_start) * 1000)
+    if resp.status_code == 200:
+        return True, latency_ms, _tr("test.success", provider=provider_label, model=eff_model), None
+
+    err_detail = resp.text[:200]
+    try:
+        err_json = resp.json()
+        err_detail = err_json.get("error", {}).get("message", err_detail)
+    except Exception:
+        pass
+    return False, latency_ms, _tr("test.api_error", provider=provider_label), f"HTTP {resp.status_code}: {err_detail}"
 
 
 def test_llm_connection(
@@ -256,37 +309,15 @@ def test_llm_connection(
                 return False, latency_ms, _tr("test.api_error", provider="Gemini"), f"HTTP {resp.status_code}: {err_detail}"
 
         elif prov == "openai":
-            if not effective_key:
-                return False, None, _tr("test.connection_failed"), _tr("test.missing_api_key", provider="OpenAI")
-            eff_model = (model or settings.analysis_llm_model or "").strip()
-            if not eff_model:
-                return False, None, _tr("test.connection_failed"), _tr("test.missing_model")
-            eff_base_url = validate_external_url(
-                (base_url or settings.analysis_base_url or "https://api.openai.com/v1").rstrip("/"),
-                allow_private=False,
+            return _test_openai_compatible_connection(
+                provider_label="OpenAI",
+                default_base_url="https://api.openai.com/v1",
+                model=model,
+                api_key=effective_key,
+                base_url=base_url,
+                t_start=t_start,
+                _tr=_tr,
             )
-            url = f"{eff_base_url}/chat/completions"
-            headers = {
-                "Authorization": f"Bearer {effective_key}",
-                "Content-Type": "application/json",
-            }
-            payload = {
-                "model": eff_model,
-                "messages": [{"role": "user", "content": "Ping"}],
-                "max_tokens": 5,
-            }
-            resp = requests.post(url, headers=headers, json=payload, timeout=12, allow_redirects=False)
-            latency_ms = int((time.perf_counter() - t_start) * 1000)
-            if resp.status_code == 200:
-                return True, latency_ms, _tr("test.success", provider="OpenAI", model=eff_model), None
-            else:
-                err_detail = resp.text[:200]
-                try:
-                    err_json = resp.json()
-                    err_detail = err_json.get("error", {}).get("message", err_detail)
-                except Exception:
-                    pass
-                return False, latency_ms, _tr("test.api_error", provider="OpenAI"), f"HTTP {resp.status_code}: {err_detail}"
 
         elif prov == "anthropic":
             if not effective_key:
@@ -365,39 +396,30 @@ def test_llm_connection(
                 return False, None, _tr("test.connection_failed"), str(e)
 
         elif prov == "openrouter":
-            if not effective_key:
-                return False, None, _tr("test.connection_failed"), _tr("test.missing_api_key", provider="OpenRouter")
-            eff_model = (model or settings.analysis_llm_model or "").strip()
-            if not eff_model:
-                return False, None, _tr("test.connection_failed"), _tr("test.missing_model")
-            eff_base_url = validate_external_url(
-                (base_url or settings.analysis_base_url or "https://openrouter.ai/api/v1").rstrip("/"),
-                allow_private=False,
+            return _test_openai_compatible_connection(
+                provider_label="OpenRouter",
+                default_base_url="https://openrouter.ai/api/v1",
+                model=model,
+                api_key=effective_key,
+                base_url=base_url,
+                t_start=t_start,
+                _tr=_tr,
+                extra_headers={
+                    "HTTP-Referer": "https://tradingjournal.local",
+                    "X-Title": "Trading Journal",
+                },
             )
-            url = f"{eff_base_url}/chat/completions"
-            headers = {
-                "Authorization": f"Bearer {effective_key}",
-                "Content-Type": "application/json",
-                "HTTP-Referer": "https://tradingjournal.local",
-                "X-Title": "Trading Journal",
-            }
-            payload = {
-                "model": eff_model,
-                "messages": [{"role": "user", "content": "Ping"}],
-                "max_tokens": 5,
-            }
-            resp = requests.post(url, headers=headers, json=payload, timeout=12, allow_redirects=False)
-            latency_ms = int((time.perf_counter() - t_start) * 1000)
-            if resp.status_code == 200:
-                return True, latency_ms, _tr("test.success", provider="OpenRouter", model=eff_model), None
-            else:
-                err_detail = resp.text[:200]
-                try:
-                    err_json = resp.json()
-                    err_detail = err_json.get("error", {}).get("message", err_detail)
-                except Exception:
-                    pass
-                return False, latency_ms, _tr("test.api_error", provider="OpenRouter"), f"HTTP {resp.status_code}: {err_detail}"
+
+        elif prov == "opencode":
+            return _test_openai_compatible_connection(
+                provider_label="OpenCode",
+                default_base_url="https://opencode.ai/inference/openai/v1",
+                model=model,
+                api_key=effective_key,
+                base_url=base_url,
+                t_start=t_start,
+                _tr=_tr,
+            )
 
         else:
             return False, None, _tr("test.unsupported_provider"), _tr("test.unknown_provider", provider=provider)

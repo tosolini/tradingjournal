@@ -11,8 +11,10 @@ interface UserPreferencesResponse {
   };
 }
 
+type LlmProviderId = LlmConfig["provider"];
+
 interface ProviderPreset {
-  id: "gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock";
+  id: LlmProviderId;
   titleKey: string;
   badgeKey?: string;
   badgeColor?: string;
@@ -63,6 +65,16 @@ const PROVIDERS: ProviderPreset[] = [
     allowsKey: true,
   },
   {
+    id: "opencode",
+    titleKey: "settings.llm.opencode_title",
+    descKey: "settings.llm.opencode_desc",
+    linkKey: "settings.llm.opencode_link",
+    linkUrl: "https://opencode.ai/zen",
+    defaultBaseUrl: "https://opencode.ai/inference/openai/v1",
+    requiresKey: true,
+    allowsKey: true,
+  },
+  {
     id: "ollama",
     titleKey: "settings.llm.ollama_title",
     badgeKey: "settings.llm.ollama_badge",
@@ -97,7 +109,7 @@ export function LlmSettingsWizard() {
 
   const savedConfig = prefData?.preferences?.llm_config;
 
-  const [provider, setProvider] = useState<"gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock">("gemini");
+  const [provider, setProvider] = useState<LlmProviderId>("gemini");
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -124,13 +136,15 @@ export function LlmSettingsWizard() {
   const hasSavedKeyForProvider = Boolean(savedConfig?.api_key && savedConfig.provider === provider);
   const activeProviderDef = PROVIDERS.find((p) => p.id === provider) || PROVIDERS[0];
 
-  const handleProviderSelect = (newProvId: "gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock") => {
+  const handleProviderSelect = (newProvId: LlmProviderId) => {
+    const prevDef = PROVIDERS.find((p) => p.id === provider);
     setProvider(newProvId);
     setTestResult(null);
     setApiKey("");
     const def = PROVIDERS.find((p) => p.id === newProvId);
-    if (def?.defaultBaseUrl && !baseUrl) {
-      setBaseUrl(def.defaultBaseUrl);
+    const isPrevDefault = !baseUrl || (prevDef?.defaultBaseUrl && baseUrl === prevDef.defaultBaseUrl);
+    if (isPrevDefault) {
+      setBaseUrl(def?.defaultBaseUrl || "");
     }
   };
 
@@ -255,7 +269,7 @@ export function LlmSettingsWizard() {
         <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           {t("settings.llm.provider_label")}
         </label>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {PROVIDERS.map((p) => {
             const isSelected = provider === p.id;
             return (

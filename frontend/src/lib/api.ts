@@ -1437,7 +1437,7 @@ export interface AnalysisReportDetail {
 }
 
 export interface LlmConfig {
-  provider: "gemini" | "openai" | "anthropic" | "ollama" | "openrouter" | "mock";
+  provider: "gemini" | "openai" | "anthropic" | "ollama" | "openrouter" | "opencode" | "mock";
   model?: string;
   api_key?: string;
   base_url?: string;
