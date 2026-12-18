@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.6] - 2026-12-18
+
+- **OpenCode Zen LLM Provider**:
+  - Added `"opencode"` (`OpenCode Zen`) as a supported LLM provider in `llm_factory.py` using the OpenAI-compatible gateway (`https://opencode.ai/inference/openai/v1`, Bearer token auth, required model), with shared connection testing (`_test_openai_compatible_connection`) and SSRF protection (`allow_private=False`, `allow_redirects=False`).
+  - Added **OpenCode Zen** card and IT/EN translations in `LlmSettingsWizard.tsx`, `api.ts`, and `locales/{en,it}.json`.
+  - Fixed `LlmSettingsWizard.tsx` Base URL UX so native/cloud providers (`gemini`, `openai`, `anthropic`, `openrouter`, `opencode`) show their own reference endpoint placeholder and cloud-specific hint instead of Ollama's `host.docker.internal` note, and clear Ollama preset URLs cleanly on provider switch.
+  - Added unit and SSRF tests in `test_llm_settings.py`, updated `README.md`, `.env.example`, and IT/EN analysis guides (`docs/` and `frontend/src/docs/`), and bumped version to `0.3.6` (Backend `0.3.6` / Frontend `0.3.6`).
+
 ## [0.3.5] - 2026-12-17
 
 - Quantitative Risk, Portfolio Covariance & Regime Intelligence (`services/quant/`, MIT-adapted from `51bodila/quant-trading-math` with `numpy` & `scipy`)

@@ -96,6 +96,7 @@ Non è necessario modificare file di sistema o riavviare Docker per abilitare l'
    - **OpenAI**: console [OpenAI Platform](https://platform.openai.com/api-keys).
    - **Anthropic Claude**: console [Anthropic Console](https://console.anthropic.com/).
    - **OpenRouter**: gateway unificato [OpenRouter.ai](https://openrouter.ai/keys) per accedere a centinaia di modelli (DeepSeek, Llama, Claude, GPT, Gemini).
+   - **OpenCode Zen**: gateway unificato OpenAI-compatible [OpenCode Zen](https://opencode.ai/zen) (`https://opencode.ai/inference/openai/v1`) per accedere a modelli frontier e open curati con una singola API key (i modelli a pagamento / Go sono supportati dai client esterni).
    - **Ollama (Locale / Self-Hosted)**: 100% privato e gratuito sul tuo computer (endpoint predefinito `http://localhost:11434/v1` o `http://host.docker.internal:11434/v1` in Docker).
    - **Simulazione (Mock)**: modalità dimostrativa offline senza API key né costi.
 3. Inserisci l'identificativo esatto del modello desiderato (es. consultando la documentazione del tuo provider) e la tua API Key (con tasto di visibilità 👁️).
