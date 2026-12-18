@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { AreaSeries, ColorType, LineSeries, createChart } from "lightweight-charts";
+import { AreaSeries, ColorType, IChartApi, ISeriesApi, LineSeries, createChart } from "lightweight-charts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../contexts/ThemeContext";
 import { DailyPnlPoint, fetchDailyPnl } from "../lib/api";
+import { useChartLabels } from "../lib/useChartLabels";
+import {
+  TimeRangeSelector,
+  filterPointsByRange,
+  type TimeRangeKey,
+} from "../components/charts/TimeRangeSelector";
 
 function asNumber(value: string | number | undefined): number {
   if (value === undefined) return 0;
@@ -81,11 +87,19 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
   const { t } = useTranslation();
   const { theme } = useTheme();
   const ref = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRefs = useRef<{ valueLine?: ISeriesApi<"Line">; costLine?: ISeriesApi<"Line"> }>({});
+  const [showLabels, toggleLabels] = useChartLabels();
+  const showLabelsRef = useRef(showLabels);
+  showLabelsRef.current = showLabels;
+  const [range, setRange] = useState<TimeRangeKey>("ALL");
   const [mode, setMode] = useState<"invested" | "wealth">("invested");
   const [hoveredPoint, setHoveredPoint] = useState<DailyPnlPoint | null>(null);
 
+  const visible = useMemo(() => filterPointsByRange(data, range), [data, range]);
+
   useEffect(() => {
-    if (!ref.current || data.length < 2) return;
+    if (!ref.current || visible.length < 2) return;
     const isDark = theme === "dark";
     const chart = createChart(ref.current, {
       autoSize: true,
@@ -100,14 +114,19 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
         horzLines: { color: isDark ? "rgba(148,163,184,0.08)" : "rgba(100,116,139,0.14)" },
       },
       rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, timeVisible: false },
+      timeScale: {
+        borderVisible: false,
+        timeVisible: false,
+        rightOffsetPixels: showLabelsRef.current ? 90 : 10,
+      },
       crosshair: {
         vertLine: { color: isDark ? "rgba(45,212,191,0.4)" : "rgba(13,148,136,0.4)", labelBackgroundColor: "#14b8a6" },
         horzLine: { color: isDark ? "rgba(45,212,191,0.4)" : "rgba(13,148,136,0.4)", labelBackgroundColor: "#14b8a6" },
       },
     });
+    chartRef.current = chart;
 
-    const hasCost = data.some((p) => asNumber(p.total_cost) > 0);
+    const hasCost = visible.some((p) => asNumber(p.total_cost) > 0);
     const getMarketValue = (p: DailyPnlPoint) =>
       mode === "wealth" ? asNumber(p.total_wealth ?? p.total_value) : asNumber(p.total_value);
 
@@ -121,7 +140,7 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
       priceFormat: { type: "price", precision: 2, minMove: 0.01 },
     });
     areaSeries.setData(
-      data.map((p) => ({
+      visible.map((p) => ({
         time: p.date,
         value: getMarketValue(p),
       }))
@@ -129,10 +148,12 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
 
     const valueLine = chart.addSeries(LineSeries, {
       lineWidth: 3,
+      title: showLabelsRef.current ? t("performance.market_value") : "",
       priceFormat: { type: "price", precision: 2, minMove: 0.01 },
     });
+    seriesRefs.current.valueLine = valueLine;
     valueLine.setData(
-      data.map((p) => {
+      visible.map((p) => {
         const val = getMarketValue(p);
         const cost = asNumber(p.total_cost);
         const isProfit = cost <= 0 ? true : val >= cost;
@@ -155,15 +176,19 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
         color: isDark ? "#fbbf24" : "#d97706",
         lineWidth: 2,
         lineStyle: 2 as const,
+        title: showLabelsRef.current ? t("performance.total_cost") : "",
         priceLineVisible: false,
         priceFormat: { type: "price", precision: 2, minMove: 0.01 },
       });
+      seriesRefs.current.costLine = costLine;
       costLine.setData(
-        data.map((p) => ({
+        visible.map((p) => ({
           time: p.date,
           value: asNumber(p.total_cost),
         }))
       );
+    } else {
+      seriesRefs.current.costLine = undefined;
     }
 
     chart.timeScale().fitContent();
@@ -180,15 +205,29 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
         setHoveredPoint(null);
         return;
       }
-      const match = data.find((p) => p.date === timeStr);
+      const match = visible.find((p) => p.date === timeStr);
       setHoveredPoint(match ?? null);
     });
 
     return () => {
       resizeObserver.disconnect();
       chart.remove();
+      chartRef.current = null;
+      seriesRefs.current = {};
     };
-  }, [data, theme, mode]);
+  }, [visible, theme, mode, t]);
+
+  useEffect(() => {
+    seriesRefs.current.valueLine?.applyOptions({
+      title: showLabels ? t("performance.market_value") : "",
+    });
+    seriesRefs.current.costLine?.applyOptions({
+      title: showLabels ? t("performance.total_cost") : "",
+    });
+    chartRef.current?.timeScale().applyOptions({
+      rightOffsetPixels: showLabels ? 90 : 10,
+    });
+  }, [showLabels, t]);
 
   if (data.length < 2) {
     return (
@@ -282,9 +321,24 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
               {t("performance.mode_wealth")}
             </button>
           </div>
+          <TimeRangeSelector
+            range={range}
+            onChange={(next) => {
+              setRange(next);
+              setHoveredPoint(null);
+            }}
+            showLabels={showLabels}
+            onToggleLabels={toggleLabels}
+          />
         </div>
       </div>
-      <div ref={ref} />
+      {visible.length < 2 ? (
+        <div className="flex h-64 items-center justify-center px-6 text-center text-sm text-slate-400 dark:text-slate-500">
+          {t("dashboard.no_history")}
+        </div>
+      ) : (
+        <div ref={ref} />
+      )}
     </div>
   );
 }

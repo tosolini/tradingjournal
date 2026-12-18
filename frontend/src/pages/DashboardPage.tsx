@@ -6,6 +6,11 @@ import { Link } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import { AllAssetsPnlPoint, DashboardAllocation, DashboardKpis, MonthlyPnlPoint, PortfolioHistoryPoint, StrategyHealthMetrics, TradeStat, WeeklyPnlPoint, api, dashboardKpis } from "../lib/api";
 import { useChartLabels } from "../lib/useChartLabels";
+import {
+  TimeRangeSelector,
+  filterPointsByRange,
+  type TimeRangeKey,
+} from "../components/charts/TimeRangeSelector";
 import { DashboardSkeleton } from "../components/DashboardSkeleton";
 
 function asNumber(value: string | number | undefined): number {
@@ -103,7 +108,6 @@ function Panel({
 }
 
 /* ─── Equity curve (lightweight-charts) ── */
-type RangeKey = "1M" | "3M" | "6M" | "1Y" | "ALL";
 export type ChartAssetFilter = "all" | "portfolio" | "trades";
 
 function EquityChartPanel({
@@ -123,7 +127,7 @@ function EquityChartPanel({
   const [showLabels, toggleLabels] = useChartLabels();
   const showLabelsRef = useRef(showLabels);
   showLabelsRef.current = showLabels;
-  const [range, setRange] = useState<RangeKey>("ALL");
+  const [range, setRange] = useState<TimeRangeKey>("ALL");
   const [filter, setFilter] = useState<ChartAssetFilter>(defaultFilter);
   const [hasUserChangedFilter, setHasUserChangedFilter] = useState(false);
   const [hoveredPoint, setHoveredPoint] = useState<PortfolioHistoryPoint | null>(null);
@@ -135,19 +139,6 @@ function EquityChartPanel({
   }, [defaultFilter, hasUserChangedFilter]);
   const locale = i18n.resolvedLanguage === "it" ? "it-IT" : "en-US";
 
-  const cutoff = (months: number): string => {
-    const lastDateStr = activePoints.length ? activePoints[activePoints.length - 1].date : null;
-    const d = lastDateStr ? new Date(lastDateStr + "T00:00:00") : new Date();
-    const originalDay = d.getDate();
-    d.setMonth(d.getMonth() - months);
-    if (d.getDate() !== originalDay) {
-      d.setDate(0);
-    }
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  };
   const mappedPoints = useMemo(() => {
     return data.map((p) => {
       let val = p.value;
@@ -174,11 +165,7 @@ function EquityChartPanel({
     return firstActiveIdx === -1 ? [] : mappedPoints.slice(firstActiveIdx);
   }, [mappedPoints, filter]);
 
-  const visible = useMemo(() => {
-    if (!activePoints.length) return activePoints;
-    const from = range === "ALL" ? null : cutoff({ "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[range]);
-    return from ? activePoints.filter((p) => p.date >= from) : activePoints;
-  }, [activePoints, range]);
+  const visible = useMemo(() => filterPointsByRange(activePoints, range), [activePoints, range]);
   useEffect(() => {
     if (!ref.current || visible.length < 2) return;
     const isDark = theme === "dark";
@@ -315,14 +302,6 @@ function EquityChartPanel({
   const activeDelta = activeValue - activeCost;
   const activeDeltaPct = activeCost > 0 ? (activeDelta / activeCost) * 100 : 0;
 
-  const ranges: { key: RangeKey; label: string }[] = [
-    { key: "1M", label: t("dashboard.range_1m") },
-    { key: "3M", label: t("dashboard.range_3m") },
-    { key: "6M", label: t("dashboard.range_6m") },
-    { key: "1Y", label: t("dashboard.range_1y") },
-    { key: "ALL", label: t("dashboard.range_all") },
-  ];
-
   const assetFilters: { key: ChartAssetFilter; label: string; description: string }[] = [
     {
       key: "all",
@@ -374,44 +353,16 @@ function EquityChartPanel({
             ))}
           </div>
 
-          {/* Time range selector */}
-          <div
-            className="flex rounded-lg border border-slate-600/50 p-0.5 text-xs dark:border-slate-300/60"
-            role="group"
-            aria-label={t("dashboard.range_aria")}
-          >
-            {ranges.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => {
-                  setRange(r.key);
-                  setHoveredPoint(null);
-                }}
-                className={`rounded-md px-2 py-1 transition ${
-                  range === r.key
-                    ? "bg-teal-500 font-semibold text-slate-950"
-                    : "text-slate-400 hover:text-slate-200 dark:text-slate-500 dark:hover:text-slate-800"
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleLabels}
-            aria-pressed={showLabels}
-            title={t("charts.toggle_labels_tooltip")}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-              showLabels
-                ? "border-teal-500/40 bg-teal-500/15 text-teal-300 dark:border-teal-600/40 dark:text-teal-800"
-                : "border-slate-600/50 text-slate-400 hover:text-slate-200 dark:border-slate-300/60 dark:text-slate-500 dark:hover:text-slate-800"
-            }`}
-          >
-            {t("charts.labels")}
-          </button>
+          {/* Time range selector & Labels toggle */}
+          <TimeRangeSelector
+            range={range}
+            onChange={(next) => {
+              setRange(next);
+              setHoveredPoint(null);
+            }}
+            showLabels={showLabels}
+            onToggleLabels={toggleLabels}
+          />
         </div>
       }
     >
