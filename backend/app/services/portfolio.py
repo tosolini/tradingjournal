@@ -390,6 +390,59 @@ def get_single_holding_detail(
     return _build_aggregate_holding_detail(group, h, today)
 
 
+def _fetch_asset_historical_prices(
+    asset: Asset, start_date: date, end_date: date
+) -> dict[str, Decimal]:
+    """Fetch historical daily close prices (ISO date -> price) from Euronext or yfinance."""
+    prices: dict[str, Decimal] = {}
+    if start_date > end_date:
+        return prices
+
+    sym_upper = (asset.symbol or "").strip().upper()
+    is_bond = is_bond_instrument(asset.instrument_type)
+    is_mot = bool(asset.exchange and "mot" in asset.exchange.lower())
+    is_italian_isin = bool(
+        sym_upper.startswith("IT") and len(sym_upper) == 12 and sym_upper[2:].isalnum()
+    )
+
+    if is_bond or is_mot or is_italian_isin:
+        try:
+            from app.services.euronext import fetch_euronext_chart_prices
+
+            chart_prices = fetch_euronext_chart_prices(sym_upper)
+            start_iso = start_date.isoformat()
+            end_iso = end_date.isoformat()
+            for d_str, price in chart_prices.items():
+                if start_iso <= d_str <= end_iso and price > Decimal("0"):
+                    prices[d_str] = price
+        except Exception as e:
+            logger.warning("Error fetching Euronext chart prices for %s: %s", asset.symbol, e)
+    else:
+        try:
+            from app.services.price_provider import _normalize_yfinance_symbol
+            import yfinance as yf
+
+            yf_symbol = _normalize_yfinance_symbol(asset.symbol, asset.exchange)
+            ticker = yf.Ticker(yf_symbol)
+            hist = ticker.history(
+                start=start_date.isoformat(),
+                end=(end_date + timedelta(days=1)).isoformat(),
+            )
+            if not hist.empty:
+                start_iso = start_date.isoformat()
+                end_iso = end_date.isoformat()
+                for idx, row in hist.iterrows():
+                    d_str = idx.strftime("%Y-%m-%d")
+                    if start_iso <= d_str <= end_iso:
+                        val = row.get("Close")
+                        if val is not None and not (isinstance(val, float) and val != val):
+                            prices[d_str] = Decimal(str(round(float(val), 4)))
+        except Exception as e:
+            logger.warning("Error fetching yfinance history for %s: %s", asset.symbol, e)
+
+    return prices
+
+
 def get_holding_price_history(
     db: Session, user_id: int, holding_id: int, aggregate: bool = False
 ) -> HoldingPriceHistoryResponse | None:
@@ -444,34 +497,7 @@ def get_holding_price_history(
     # 3. Fetch historical market prices (Euronext for bonds, yfinance for equities/ETFs)
     fetch_start_date = (snapshots[-1].snapshot_date + timedelta(days=1)) if snapshots else start_history_date
     if fetch_start_date <= today:
-        sym_upper = (h.asset.symbol or "").strip().upper()
-        is_mot = bool(h.asset.exchange and "mot" in h.asset.exchange.lower())
-        is_italian_isin = bool(sym_upper.startswith("IT") and len(sym_upper) == 12 and sym_upper[2:].isalnum())
-        if is_bond or is_mot or is_italian_isin:
-            try:
-                from app.services.euronext import fetch_euronext_chart_prices
-                chart_prices = fetch_euronext_chart_prices(sym_upper)
-                for d_str, price in chart_prices.items():
-                    if fetch_start_date.isoformat() <= d_str <= today.isoformat() and price > Decimal("0"):
-                        points_dict[d_str] = price
-            except Exception as e:
-                logger.warning("Error fetching Euronext chart prices for %s: %s", h.asset.symbol, e)
-        else:
-            try:
-                from app.services.price_provider import _normalize_yfinance_symbol
-                import yfinance as yf
-                yf_symbol = _normalize_yfinance_symbol(h.asset.symbol, h.asset.exchange)
-                ticker = yf.Ticker(yf_symbol)
-                hist = ticker.history(start=fetch_start_date.isoformat(), end=(today + timedelta(days=1)).isoformat())
-                if not hist.empty:
-                    for idx, row in hist.iterrows():
-                        d_str = idx.strftime("%Y-%m-%d")
-                        if fetch_start_date.isoformat() <= d_str <= today.isoformat():
-                            val = row.get("Close")
-                            if val is not None and not (isinstance(val, float) and val != val):
-                                points_dict[d_str] = Decimal(str(round(float(val), 4)))
-            except Exception as e:
-                logger.warning("Error fetching yfinance history for %s: %s", h.asset.symbol, e)
+        points_dict.update(_fetch_asset_historical_prices(h.asset, fetch_start_date, today))
 
     # 4. Today's live price point
     points_dict[today.isoformat()] = current_price
@@ -602,6 +628,152 @@ def recompute_portfolio_snapshot(
 
     db.commit()
     return upserts
+
+
+def _value_holding_on_date(h: Holding, price: Decimal, snap_date: date) -> tuple[Decimal, Decimal]:
+    """Compute (market_value, cost_basis) for a holding on a given date using a clean price."""
+    qty = h.quantity
+    is_bond = is_bond_instrument(h.asset.instrument_type)
+    if is_bond and h.asset.bond_detail:
+        bd = h.asset.bond_detail
+        accrued = calculate_accrued_interest(bd, snap_date, nominal=Decimal("100"))
+        dirty_price = price + accrued
+        mkt_val = (qty * dirty_price) / Decimal("100")
+        acc_in = h.accrued_interest_in or Decimal("0")
+        cost_basis = (qty * (h.avg_cost + acc_in)) / Decimal("100") + (h.fee_in or Decimal("0"))
+        return mkt_val, cost_basis
+    if is_bond:
+        mkt_val = (qty * price) / Decimal("100")
+        cost_basis = (qty * h.avg_cost) / Decimal("100") + (h.fee_in or Decimal("0"))
+        return mkt_val, cost_basis
+    mkt_val = price * qty
+    cost_basis = h.avg_cost * qty + (h.fee_in or Decimal("0"))
+    return mkt_val, cost_basis
+
+
+def backfill_portfolio_snapshots(
+    db: Session,
+    user_id: int,
+    days: int = 90,
+    account_id: int | None = None,
+    overwrite: bool = False,
+) -> dict[str, int]:
+    """Backfill missing daily PortfolioSnapshot rows using historical market prices."""
+    today = date.today()
+    end_date = today - timedelta(days=1)
+    start_date = today - timedelta(days=days)
+    if start_date > end_date:
+        return {"created": 0, "updated": 0, "skipped": 0, "days": days}
+
+    acc_query = select(Account.id).where(Account.user_id == user_id)
+    if account_id is not None:
+        acc_query = acc_query.where(Account.id == account_id)
+    account_ids = list(db.execute(acc_query).scalars().all())
+    if not account_ids:
+        return {"created": 0, "updated": 0, "skipped": 0, "days": days}
+
+    holdings_query = (
+        select(Holding)
+        .options(joinedload(Holding.asset).joinedload(Asset.bond_detail))
+        .where(
+            Holding.user_id == user_id,
+            Holding.account_id.in_(account_ids),
+            Holding.entry_date <= end_date,
+        )
+    )
+    holdings = list(db.execute(holdings_query).scalars().all())
+    holdings = [h for h in holdings if h.exit_date is None or h.exit_date > start_date]
+    if not holdings:
+        return {"created": 0, "updated": 0, "skipped": 0, "days": days}
+
+    earliest_entry = min(h.entry_date for h in holdings)
+    effective_start = max(start_date, earliest_entry)
+
+    existing_rows = db.execute(
+        select(PortfolioSnapshot).where(
+            PortfolioSnapshot.account_id.in_(account_ids),
+            PortfolioSnapshot.snapshot_date >= effective_start,
+            PortfolioSnapshot.snapshot_date <= end_date,
+        )
+    ).scalars().all()
+    existing_by_key = {(row.account_id, row.snapshot_date): row for row in existing_rows}
+
+    # Pre-fetch historical prices once per unique asset
+    price_cache: dict[int, dict[str, Decimal]] = {}
+    market_dates: set[str] = set()
+    for h in holdings:
+        if h.asset_id not in price_cache:
+            asset_prices = _fetch_asset_historical_prices(h.asset, effective_start, end_date)
+            price_cache[h.asset_id] = asset_prices
+            market_dates.update(asset_prices.keys())
+
+    # Build sorted trading dates (market dates or weekdays where holdings are open if no market dates)
+    candidate_dates: list[date] = []
+    cur = effective_start
+    while cur <= end_date:
+        cur_iso = cur.isoformat()
+        if (market_dates and cur_iso in market_dates) or (not market_dates and cur.weekday() < 5):
+            candidate_dates.append(cur)
+        cur += timedelta(days=1)
+
+    last_known_price: dict[int, Decimal] = {}
+    created = 0
+    updated = 0
+    skipped = 0
+
+    for d in candidate_dates:
+        d_iso = d.isoformat()
+        for asset_id, prices_map in price_cache.items():
+            if d_iso in prices_map:
+                last_known_price[asset_id] = prices_map[d_iso]
+
+        for acc_id in account_ids:
+            open_holdings = [
+                h
+                for h in holdings
+                if h.account_id == acc_id
+                and h.entry_date <= d
+                and (h.exit_date is None or h.exit_date > d)
+            ]
+            if not open_holdings:
+                continue
+
+            existing = existing_by_key.get((acc_id, d))
+            if existing is not None and not overwrite:
+                skipped += 1
+                continue
+
+            total_val = Decimal("0")
+            total_cost = Decimal("0")
+            for h in open_holdings:
+                price = price_cache.get(h.asset_id, {}).get(d_iso) or last_known_price.get(h.asset_id) or h.avg_cost
+                mkt_val, cost_basis = _value_holding_on_date(h, price, d)
+                total_val += mkt_val
+                total_cost += cost_basis
+
+            total_ret = total_val - total_cost
+            ret_pct = (total_ret / total_cost * Decimal("100")) if total_cost != Decimal("0") else Decimal("0")
+
+            if existing is None:
+                snap = PortfolioSnapshot(
+                    account_id=acc_id,
+                    snapshot_date=d,
+                    total_value=total_val,
+                    total_cost=total_cost,
+                    total_return=total_ret,
+                    total_return_pct=ret_pct,
+                )
+                db.add(snap)
+                created += 1
+            else:
+                existing.total_value = total_val
+                existing.total_cost = total_cost
+                existing.total_return = total_ret
+                existing.total_return_pct = ret_pct
+                updated += 1
+
+    db.commit()
+    return {"created": created, "updated": updated, "skipped": skipped, "days": days}
 
 
 def get_daily_pnl_series(

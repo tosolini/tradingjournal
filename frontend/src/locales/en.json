@@ -2083,6 +2083,12 @@
   },
   "charts": {
     "labels": "Labels",
-    "toggle_labels_tooltip": "Show or hide text labels on the right side of the chart"
+    "toggle_labels_tooltip": "Show or hide text labels on the right side of the chart",
+    "backfill_btn": "Backfill History",
+    "backfill_loading": "Backfilling...",
+    "backfill_tooltip": "Reconstruct missing daily snapshots over the last 90 days using historical market prices",
+    "backfill_success": "Reconstructed {{count}} missing daily snapshot(s).",
+    "backfill_none": "No missing daily snapshots found over the last 90 days.",
+    "backfill_error": "Failed to reconstruct historical snapshots."
   }
 }

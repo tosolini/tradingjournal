@@ -2083,6 +2083,12 @@
   },
   "charts": {
     "labels": "Etichette",
-    "toggle_labels_tooltip": "Mostra o nascondi le etichette testuali a destra del grafico"
+    "toggle_labels_tooltip": "Mostra o nascondi le etichette testuali a destra del grafico",
+    "backfill_btn": "Ricostruisci storico",
+    "backfill_loading": "Ricostruzione...",
+    "backfill_tooltip": "Ricostruisce gli snapshot giornalieri mancanti degli ultimi 90 giorni dai prezzi storici di mercato",
+    "backfill_success": "Ricostruiti {{count}} snapshot giornalieri mancanti.",
+    "backfill_none": "Nessuno snapshot giornaliero mancante negli ultimi 90 giorni.",
+    "backfill_error": "Errore durante la ricostruzione dello storico."
   }
 }

@@ -1,4 +1,7 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { backfillPortfolioSnapshots } from "../../lib/api";
+import { useToast } from "../../contexts/ToastContext";
 
 export type TimeRangeKey = "1M" | "3M" | "6M" | "1Y" | "ALL";
 
@@ -34,18 +37,41 @@ interface TimeRangeSelectorProps {
   onChange: (next: TimeRangeKey) => void;
   showLabels?: boolean;
   onToggleLabels?: () => void;
+  showBackfill?: boolean;
 }
 
 /**
- * Shared 1M / 3M / 6M / 1Y / All timeframe selector with optional Labels toggle.
+ * Shared 1M / 3M / 6M / 1Y / All timeframe selector with optional Labels toggle and Backfill action.
  */
 export function TimeRangeSelector({
   range,
   onChange,
   showLabels,
   onToggleLabels,
+  showBackfill = false,
 }: TimeRangeSelectorProps) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+
+  const backfillMutation = useMutation({
+    mutationFn: () => backfillPortfolioSnapshots(90),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["daily-pnl"] });
+      qc.invalidateQueries({ queryKey: ["portfolio-history"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-kpis"] });
+      qc.invalidateQueries({ queryKey: ["portfolio-snapshots"] });
+      if (res.created > 0 || res.updated > 0) {
+        toast.success(t("charts.backfill_success", { count: res.created + res.updated }));
+      } else {
+        toast.info(t("charts.backfill_none"));
+      }
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : t("charts.backfill_error");
+      toast.error(msg);
+    },
+  });
 
   const ranges: { key: TimeRangeKey; label: string }[] = [
     { key: "1M", label: t("dashboard.range_1m") },
@@ -91,6 +117,18 @@ export function TimeRangeSelector({
           }`}
         >
           {t("charts.labels")}
+        </button>
+      )}
+
+      {showBackfill && (
+        <button
+          type="button"
+          disabled={backfillMutation.isPending}
+          onClick={() => backfillMutation.mutate()}
+          title={t("charts.backfill_tooltip")}
+          className="rounded-lg border border-slate-600/50 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-teal-500/40 hover:bg-teal-500/10 hover:text-teal-300 disabled:opacity-50 dark:border-slate-300/60 dark:text-slate-600 dark:hover:text-teal-800"
+        >
+          {backfillMutation.isPending ? t("charts.backfill_loading") : t("charts.backfill_btn")}
         </button>
       )}
     </div>

@@ -327,6 +327,7 @@ function ChartPanel({
             onChange={setRange}
             showLabels={showLabels}
             onToggleLabels={toggleLabels}
+            showBackfill
           />
           {latestVal > 0 && (
             <div className="text-right">

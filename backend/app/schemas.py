@@ -803,6 +803,13 @@ class DailyPnlPoint(BaseModel):
     total_wealth: Decimal = Decimal("0")
 
 
+class PortfolioBackfillResponse(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    days: int
+
+
 class AllAssetsPnlPoint(BaseModel):
     date: str
     holdings_value: Decimal

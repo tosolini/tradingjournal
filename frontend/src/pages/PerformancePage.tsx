@@ -329,6 +329,7 @@ function EquityChartPanel({ data, locale }: { data: DailyPnlPoint[]; locale: str
             }}
             showLabels={showLabels}
             onToggleLabels={toggleLabels}
+            showBackfill
           />
         </div>
       </div>

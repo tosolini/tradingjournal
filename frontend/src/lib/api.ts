@@ -1098,6 +1098,19 @@ export function fetchDailyPnl(accountId?: number): Promise<DailyPnlPoint[]> {
   return api(`/api/snapshots/daily/pnl${params}`);
 }
 
+export interface PortfolioBackfillResult {
+  created: number;
+  updated: number;
+  skipped: number;
+  days: number;
+}
+
+export function backfillPortfolioSnapshots(days = 90): Promise<PortfolioBackfillResult> {
+  return api(`/api/snapshots/portfolio/backfill?days=${days}`, {
+    method: "POST",
+  });
+}
+
 export type AllAssetsPnlPoint = {
   date: string;
   holdings_value: string;
