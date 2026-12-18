@@ -1,8 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createChart, AreaSeries } from "lightweight-charts";
+import { createChart, AreaSeries, IChartApi, ISeriesApi } from "lightweight-charts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useChartLabels } from "../lib/useChartLabels";
+import {
+  TimeRangeSelector,
+  filterPointsByRange,
+  type TimeRangeKey,
+} from "../components/charts/TimeRangeSelector";
 import {
   Account,
   Asset,
@@ -215,30 +221,40 @@ function ChartPanel({
   totalCost: number;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<"Area"> | null>(null);
   const { theme } = useTheme();
   const { t } = useTranslation();
   const isDark = theme === "dark";
+  const [range, setRange] = useState<TimeRangeKey>("ALL");
+  const [showLabels, toggleLabels] = useChartLabels();
+  const showLabelsRef = useRef(showLabels);
+  showLabelsRef.current = showLabels;
 
-  const validHistory = history.filter((p) => p.value > 0);
-  let points = validHistory.length > 0 ? validHistory : [];
-  if (points.length === 0 && totalValue > 0) {
-    const todayStr = new Date().toISOString().split("T")[0];
-    points = [{ date: todayStr, value: totalValue }];
-  }
+  const points = useMemo(() => {
+    const validHistory = history.filter((p) => p.value > 0);
+    let pts = validHistory.length > 0 ? validHistory : [];
+    if (pts.length === 0 && totalValue > 0) {
+      const todayStr = new Date().toISOString().split("T")[0];
+      pts = [{ date: todayStr, value: totalValue }];
+    }
+    if (pts.length === 1) {
+      const p0 = pts[0];
+      const prevDate = new Date(new Date(p0.date).getTime() - 86400000 * 7).toISOString().split("T")[0];
+      pts = [
+        { date: prevDate, value: totalCost > 0 ? totalCost : p0.value },
+        p0,
+      ];
+    }
+    return pts;
+  }, [history, totalValue, totalCost]);
 
-  if (points.length === 1) {
-    const p0 = points[0];
-    const prevDate = new Date(new Date(p0.date).getTime() - 86400000 * 7).toISOString().split("T")[0];
-    points = [
-      { date: prevDate, value: totalCost > 0 ? totalCost : p0.value },
-      p0,
-    ];
-  }
+  const visible = useMemo(() => filterPointsByRange(points, range), [points, range]);
 
-  const latestVal = points.length > 0 ? points[points.length - 1].value : totalValue;
+  const latestVal = visible.length > 0 ? visible[visible.length - 1].value : totalValue;
 
   useEffect(() => {
-    if (!ref.current || points.length < 2) return;
+    if (!ref.current || visible.length < 2) return;
     const width = ref.current.clientWidth || 700;
     const chart = createChart(ref.current, {
       width,
@@ -256,15 +272,19 @@ function ChartPanel({
       },
       timeScale: {
         borderColor: isDark ? "#334155" : "#cbd5e1",
+        rightOffsetPixels: showLabelsRef.current ? 90 : 10,
       },
     });
+    chartRef.current = chart;
     const series = chart.addSeries(AreaSeries, {
       lineColor: isDark ? "#2dd4bf" : "#0d9488",
       topColor: isDark ? "rgba(45,212,191,0.28)" : "rgba(13,148,136,0.22)",
       bottomColor: isDark ? "rgba(45,212,191,0.02)" : "rgba(13,148,136,0.02)",
       lineWidth: 2,
+      title: showLabelsRef.current ? t("dashboard.market_value") : "",
     });
-    series.setData(points.map((p) => ({ time: p.date, value: p.value })));
+    seriesRef.current = series;
+    series.setData(visible.map((p) => ({ time: p.date, value: p.value })));
     chart.timeScale().fitContent();
 
     const resize = () => {
@@ -276,8 +296,19 @@ function ChartPanel({
     return () => {
       window.removeEventListener("resize", resize);
       chart.remove();
+      chartRef.current = null;
+      seriesRef.current = null;
     };
-  }, [points, isDark]);
+  }, [visible, isDark, t]);
+
+  useEffect(() => {
+    seriesRef.current?.applyOptions({
+      title: showLabels ? t("dashboard.market_value") : "",
+    });
+    chartRef.current?.timeScale().applyOptions({
+      rightOffsetPixels: showLabels ? 90 : 10,
+    });
+  }, [showLabels, t]);
 
   return (
     <div className="card w-full overflow-hidden p-4">
@@ -290,15 +321,30 @@ function ChartPanel({
             {t("portfolio.history_chart_subtitle")}
           </p>
         </div>
-        {latestVal > 0 && (
-          <div className="text-right">
-            <span className="font-mono text-lg font-bold text-teal-300 dark:text-teal-900">
-              {formatMoney(latestVal)}
-            </span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <TimeRangeSelector
+            range={range}
+            onChange={setRange}
+            showLabels={showLabels}
+            onToggleLabels={toggleLabels}
+            showBackfill
+          />
+          {latestVal > 0 && (
+            <div className="text-right">
+              <span className="font-mono text-lg font-bold text-teal-300 dark:text-teal-900">
+                {formatMoney(latestVal)}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
-      <div ref={ref} className="w-full" />
+      {visible.length < 2 ? (
+        <div className="flex h-64 items-center justify-center px-6 text-center text-sm text-slate-400 dark:text-slate-500">
+          {t("dashboard.no_history")}
+        </div>
+      ) : (
+        <div ref={ref} className="w-full" />
+      )}
     </div>
   );
 }

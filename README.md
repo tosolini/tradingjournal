@@ -17,7 +17,7 @@ This project is a personal trading journal application designed to help traders 
 - **Stock Scouting & Trade Ideas Engine** with automated price triggers, proximity percentage delta, lifecycle state machine (`watching` → `triggered` → `stale` → `closed` / `converted`), and one-click conversion into executed trades
 - **Unified Notifications & Alert Center** with real-time Take Profit & Stop Loss alerts for open trades (evaluating Long/Short positions against live prices), today's coupon distribution alerts, and upcoming bond maturity countdowns with multi-device persistent acknowledgment and category filtering
 - **Multi-Agent Asset Analysis & AI Coaching Engine** with streamlined 3-tab navigation prioritizing the historical analysis archive as default view, institutional dialectical debate (Technical with **GARCH(1,1)** volatility forecast, Fundamental/Equity Research, Cyclical/Hurst-FFT enriched with **2-State Gaussian HMM**, **ADF stationarity** and **Mean-Reversion Half-Life**, Bull vs Bear adversarial debate, Lead Synthesis, and Personal Trading Coach with 1-10 scoring, behavioral bias alerts, and 1-click action conversion into scouting ideas or daily notes)
-- **Interactive LLM Setup Wizard** in Settings with live connection testing (latency in ms), model presets, protected API keys, and multi-provider support: Google Gemini, OpenAI, Anthropic Claude, Ollama (100% private local), and Mock simulation
+- **Interactive LLM Setup Wizard** in Settings with live connection testing (latency in ms), model presets, protected API keys, and multi-provider support: Google Gemini, OpenAI, Anthropic Claude, OpenRouter, OpenCode Zen, Ollama (100% private local), and Mock simulation
 - **Daily Notes & Psychology Journal** with an integrated, zero-dependency WYSIWYG editor (forced word-wrapping and line break safety), emotional mood tracker, and **trading discipline checklist** (pre/post-trade psychology)
 - **Chart Annotation Studio (`/trades/:id/images`)** powered by `react-konva` with a TradingView-inspired vertical drawing toolbar (Trendline, Horizontal Level, Arrow, Zone/Rectangle, Ellipse, Long/Short R:R Position Box, Highlighter, inline Text Notes), cursor-anchored zoom/pan, clipboard paste (`⌘V`/`Ctrl+V`), non-destructive vector persistence (`annotations_json`), "Save as new" snapshots, and full gallery management
 - Broker-level commission and capital-gain tax configuration
@@ -38,8 +38,8 @@ The entire project is meant to be used on localhost or private networks. **Do no
 
 ## Current version
 
-- Backend: `0.3.5` (`backend/pyproject.toml`)
-- Frontend: `0.3.5` (`frontend/package.json`)
+- Backend: `0.3.6` (`backend/pyproject.toml`)
+- Frontend: `0.3.6` (`frontend/package.json`)
 
 ## Quantitative Engine Architecture (`services/quant/`)
 

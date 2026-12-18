@@ -11,8 +11,10 @@ interface UserPreferencesResponse {
   };
 }
 
+type LlmProviderId = LlmConfig["provider"];
+
 interface ProviderPreset {
-  id: "gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock";
+  id: LlmProviderId;
   titleKey: string;
   badgeKey?: string;
   badgeColor?: string;
@@ -24,6 +26,13 @@ interface ProviderPreset {
   allowsKey?: boolean;
 }
 
+const OLLAMA_PRESET_URLS = [
+  "http://localhost:11434/v1",
+  "http://host.docker.internal:8000/v1",
+  "http://host.docker.internal:11434/v1",
+  "http://127.0.0.1:8000/v1",
+];
+
 const PROVIDERS: ProviderPreset[] = [
   {
     id: "gemini",
@@ -31,6 +40,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.gemini_desc",
     linkKey: "settings.llm.gemini_link",
     linkUrl: "https://aistudio.google.com/app/apikey",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     requiresKey: true,
     allowsKey: true,
   },
@@ -40,6 +50,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.openai_desc",
     linkKey: "settings.llm.openai_link",
     linkUrl: "https://platform.openai.com/api-keys",
+    defaultBaseUrl: "https://api.openai.com/v1",
     requiresKey: true,
     allowsKey: true,
   },
@@ -49,6 +60,7 @@ const PROVIDERS: ProviderPreset[] = [
     descKey: "settings.llm.anthropic_desc",
     linkKey: "settings.llm.anthropic_link",
     linkUrl: "https://console.anthropic.com/settings/keys",
+    defaultBaseUrl: "https://api.anthropic.com/v1",
     requiresKey: true,
     allowsKey: true,
   },
@@ -59,6 +71,16 @@ const PROVIDERS: ProviderPreset[] = [
     linkKey: "settings.llm.openrouter_link",
     linkUrl: "https://openrouter.ai/keys",
     defaultBaseUrl: "https://openrouter.ai/api/v1",
+    requiresKey: true,
+    allowsKey: true,
+  },
+  {
+    id: "opencode",
+    titleKey: "settings.llm.opencode_title",
+    descKey: "settings.llm.opencode_desc",
+    linkKey: "settings.llm.opencode_link",
+    linkUrl: "https://opencode.ai/zen",
+    defaultBaseUrl: "https://opencode.ai/inference/openai/v1",
     requiresKey: true,
     allowsKey: true,
   },
@@ -97,7 +119,7 @@ export function LlmSettingsWizard() {
 
   const savedConfig = prefData?.preferences?.llm_config;
 
-  const [provider, setProvider] = useState<"gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock">("gemini");
+  const [provider, setProvider] = useState<LlmProviderId>("gemini");
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -124,13 +146,19 @@ export function LlmSettingsWizard() {
   const hasSavedKeyForProvider = Boolean(savedConfig?.api_key && savedConfig.provider === provider);
   const activeProviderDef = PROVIDERS.find((p) => p.id === provider) || PROVIDERS[0];
 
-  const handleProviderSelect = (newProvId: "gemini" | "openai" | "anthropic" | "openrouter" | "ollama" | "mock") => {
+  const handleProviderSelect = (newProvId: LlmProviderId) => {
+    const prevDef = PROVIDERS.find((p) => p.id === provider);
     setProvider(newProvId);
     setTestResult(null);
     setApiKey("");
     const def = PROVIDERS.find((p) => p.id === newProvId);
-    if (def?.defaultBaseUrl && !baseUrl) {
-      setBaseUrl(def.defaultBaseUrl);
+    const isPrevPresetOrDefault =
+      !baseUrl ||
+      (prevDef?.defaultBaseUrl && baseUrl === prevDef.defaultBaseUrl) ||
+      OLLAMA_PRESET_URLS.includes(baseUrl);
+    if (isPrevPresetOrDefault) {
+      const shouldPrefill = newProvId === "ollama" || newProvId === "openrouter" || newProvId === "opencode";
+      setBaseUrl(shouldPrefill ? def?.defaultBaseUrl || "" : "");
     }
   };
 
@@ -255,7 +283,7 @@ export function LlmSettingsWizard() {
         <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           {t("settings.llm.provider_label")}
         </label>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {PROVIDERS.map((p) => {
             const isSelected = provider === p.id;
             return (
@@ -411,8 +439,14 @@ export function LlmSettingsWizard() {
               className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
             />
             <p className="mt-1.5 text-xs text-slate-400">
-              {t("settings.llm.base_url_hint")}{" "}
-              <span className="text-slate-300 font-medium">{t("settings.llm.docker_note")}</span>
+              {provider === "ollama" ? (
+                <>
+                  {t("settings.llm.base_url_hint")}{" "}
+                  <span className="text-slate-300 font-medium">{t("settings.llm.docker_note")}</span>
+                </>
+              ) : (
+                t("settings.llm.base_url_hint_cloud")
+              )}
             </p>
           </div>
         )}

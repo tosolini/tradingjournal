@@ -282,6 +282,9 @@
       "openrouter_title": "OpenRouter",
       "openrouter_desc": "Hub unificato per centinaia di modelli AI con un'unica chiave API.",
       "openrouter_link": "Ottieni API Key su OpenRouter.ai",
+      "opencode_title": "OpenCode Zen",
+      "opencode_desc": "Gateway unificato OpenAI-compatible per modelli frontier e open curati.",
+      "opencode_link": "Ottieni API Key su OpenCode Zen",
       "ollama_title": "Ollama (Locale)",
       "ollama_badge": "100% Privato",
       "ollama_desc": "Esegui modelli open-source sul tuo hardware senza costi API.",
@@ -305,6 +308,7 @@
       "base_url_label": "Base URL Endpoint (opzionale)",
       "base_url_placeholder": "es. http://localhost:11434/v1 o http://host.docker.internal:11434/v1",
       "base_url_hint": "Necessario per Ollama o server compatibili OpenAI su host/rete locale.",
+      "base_url_hint_cloud": "Opzionale: lascia vuoto o mantieni il valore predefinito per usare l'endpoint ufficiale del provider, oppure inserisci un proxy personalizzato.",
       "test_connection": "Testa Connessione",
       "testing": "Verifica in corso...",
       "save": "Salva configurazione AI",
@@ -2079,6 +2083,12 @@
   },
   "charts": {
     "labels": "Etichette",
-    "toggle_labels_tooltip": "Mostra o nascondi le etichette testuali a destra del grafico"
+    "toggle_labels_tooltip": "Mostra o nascondi le etichette testuali a destra del grafico",
+    "backfill_btn": "Ricostruisci storico",
+    "backfill_loading": "Ricostruzione...",
+    "backfill_tooltip": "Ricostruisce gli snapshot giornalieri mancanti degli ultimi 90 giorni dai prezzi storici di mercato",
+    "backfill_success": "Ricostruiti {{count}} snapshot giornalieri mancanti.",
+    "backfill_none": "Nessuno snapshot giornaliero mancante negli ultimi 90 giorni.",
+    "backfill_error": "Errore durante la ricostruzione dello storico."
   }
 }

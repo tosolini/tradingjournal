@@ -282,6 +282,9 @@
       "openrouter_title": "OpenRouter",
       "openrouter_desc": "Unified gateway for hundreds of AI models with a single API key.",
       "openrouter_link": "Get API Key on OpenRouter.ai",
+      "opencode_title": "OpenCode Zen",
+      "opencode_desc": "Unified OpenAI-compatible gateway for curated frontier and open models.",
+      "opencode_link": "Get API Key on OpenCode Zen",
       "ollama_title": "Ollama (Local)",
       "ollama_badge": "100% Private",
       "ollama_desc": "Run open-source models on your local hardware with zero API costs.",
@@ -305,6 +308,7 @@
       "base_url_label": "Base URL Endpoint (optional)",
       "base_url_placeholder": "e.g. http://localhost:11434/v1 or http://host.docker.internal:11434/v1",
       "base_url_hint": "Required for Ollama or custom OpenAI-compatible proxies on local networks.",
+      "base_url_hint_cloud": "Optional: leave empty or keep the default to use the official provider endpoint, or enter a custom proxy URL.",
       "test_connection": "Test Connection",
       "testing": "Testing connection...",
       "save": "Save AI Configuration",
@@ -2079,6 +2083,12 @@
   },
   "charts": {
     "labels": "Labels",
-    "toggle_labels_tooltip": "Show or hide text labels on the right side of the chart"
+    "toggle_labels_tooltip": "Show or hide text labels on the right side of the chart",
+    "backfill_btn": "Backfill History",
+    "backfill_loading": "Backfilling...",
+    "backfill_tooltip": "Reconstruct missing daily snapshots over the last 90 days using historical market prices",
+    "backfill_success": "Reconstructed {{count}} missing daily snapshot(s).",
+    "backfill_none": "No missing daily snapshots found over the last 90 days.",
+    "backfill_error": "Failed to reconstruct historical snapshots."
   }
 }

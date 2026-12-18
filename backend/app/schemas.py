@@ -803,6 +803,13 @@ class DailyPnlPoint(BaseModel):
     total_wealth: Decimal = Decimal("0")
 
 
+class PortfolioBackfillResponse(BaseModel):
+    created: int
+    updated: int
+    skipped: int
+    days: int
+
+
 class AllAssetsPnlPoint(BaseModel):
     date: str
     holdings_value: Decimal
@@ -946,7 +953,7 @@ class AnalysisRunRequest(BaseModel):
 
 class TestLlmRequest(BaseModel):
     __test__ = False
-    provider: str  # "gemini" | "openai" | "anthropic" | "ollama" | "openrouter" | "mock"
+    provider: str  # "gemini" | "openai" | "anthropic" | "ollama" | "openrouter" | "opencode" | "mock"
     model: Optional[str] = None
     api_key: Optional[str] = None
     base_url: Optional[str] = None

@@ -7,8 +7,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import Account, PortfolioSnapshot, PositionDailySnapshot, User
-from app.schemas import DailyPnlPoint, PortfolioSnapshotResponse, SnapshotResponse
-from app.services.portfolio import get_daily_pnl_series, recompute_portfolio_snapshot
+from app.schemas import DailyPnlPoint, PortfolioBackfillResponse, PortfolioSnapshotResponse, SnapshotResponse
+from app.services.portfolio import (
+    backfill_portfolio_snapshots,
+    get_daily_pnl_series,
+    recompute_portfolio_snapshot,
+)
 from app.services.snapshot import recompute_daily_snapshots
 
 router = APIRouter(prefix="/api/snapshots", tags=["snapshots"])
@@ -44,6 +48,24 @@ def recompute_portfolio_snapshots(
 ):
     count = recompute_portfolio_snapshot(db, snapshot_date, current_user.id)
     return {"upserts": count, "snapshot_date": snapshot_date.isoformat()}
+
+
+@router.post("/portfolio/backfill", response_model=PortfolioBackfillResponse)
+def backfill_portfolio_snapshots_endpoint(
+    days: int = Query(default=90, ge=7, le=365),
+    account_id: int | None = Query(default=None),
+    overwrite: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Backfill missing daily portfolio snapshots using historical market prices."""
+    return backfill_portfolio_snapshots(
+        db,
+        current_user.id,
+        days=days,
+        account_id=account_id,
+        overwrite=overwrite,
+    )
 
 
 @router.get("/portfolio", response_model=list[PortfolioSnapshotResponse])

@@ -159,3 +159,105 @@ def test_api_endpoint_fallback_to_user_preferences(test_user):
         mock_post.assert_called_once()
         call_headers = mock_post.call_args[1]["headers"]
         assert call_headers["Authorization"] == "Bearer user-saved-key"
+
+
+def test_get_user_llm_client_opencode():
+    client = get_user_llm_client({
+        "provider": "opencode",
+        "model": "kimi-k3",
+        "api_key": "oc-test-key",
+    })
+    assert isinstance(client, OpenAIChatClient)
+    assert client.model == "kimi-k3"
+    assert client.api_key == "oc-test-key"
+    assert client.base_url == "https://opencode.ai/inference/openai/v1"
+
+
+def test_get_user_llm_client_opencode_missing_key():
+    with patch("app.services.analysis.agents.llm_factory.settings.analysis_api_key", ""):
+        client = get_user_llm_client({
+            "provider": "opencode",
+            "model": "kimi-k3",
+            "api_key": "",
+        })
+        assert isinstance(client, MockChatClient)
+
+
+def test_connectivity_opencode_missing_key():
+    with patch("app.services.analysis.agents.llm_factory.settings.analysis_api_key", ""):
+        success, latency, message, err = execute_test_connection(
+            provider="opencode",
+            model="kimi-k3",
+            api_key="",
+        )
+        assert success is False
+        assert "missing api key" in (err or "").lower()
+
+
+def test_connectivity_opencode_missing_model():
+    with patch("app.services.analysis.agents.llm_factory.settings.analysis_llm_model", ""):
+        success, latency, message, err = execute_test_connection(
+            provider="opencode",
+            api_key="oc-test-key",
+            model="",
+        )
+        assert success is False
+        assert "model identifier missing" in (err or "").lower()
+
+
+def test_connectivity_opencode_success():
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"choices": [{"message": {"content": "Pong"}}]}
+
+    with patch("requests.post", return_value=mock_resp) as mock_post:
+        success, latency, message, err = execute_test_connection(
+            provider="opencode",
+            model="kimi-k3",
+            api_key="oc-test-key",
+        )
+        assert success is True
+        assert latency is not None
+        assert "OpenCode" in message
+        assert err is None
+        call_url = mock_post.call_args[0][0]
+        assert call_url == "https://opencode.ai/inference/openai/v1/chat/completions"
+        call_headers = mock_post.call_args[1]["headers"]
+        assert call_headers["Authorization"] == "Bearer oc-test-key"
+
+
+def test_connectivity_opencode_api_error():
+    mock_resp = MagicMock()
+    mock_resp.status_code = 403
+    mock_resp.text = '{"error": {"message": "Free models require OpenCode client"}}'
+    mock_resp.json.return_value = {"error": {"message": "Free models require OpenCode client"}}
+
+    with patch("requests.post", return_value=mock_resp):
+        success, latency, message, err = execute_test_connection(
+            provider="opencode",
+            model="free-model",
+            api_key="oc-test-key",
+        )
+        assert success is False
+        assert latency is not None
+        assert "OpenCode" in message
+        assert "HTTP 403: Free models require OpenCode client" == err
+
+
+def test_opencode_blocks_ssrf_private_and_metadata_urls():
+    with pytest.raises(ValueError, match="Blocked"):
+        get_user_llm_client({
+            "provider": "opencode",
+            "model": "kimi-k3",
+            "api_key": "oc-test-key",
+            "base_url": "http://169.254.169.254/latest/meta-data",
+        })
+
+    success, latency, message, err = execute_test_connection(
+        provider="opencode",
+        model="kimi-k3",
+        api_key="oc-test-key",
+        base_url="http://127.0.0.1:8080/v1",
+    )
+    assert success is False
+    assert "Blocked" in (err or "")
