@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("tj-website-theme") || "dark";
+          var mode = t === "light" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", mode);
+          var m = document.querySelector('meta[name="color-scheme"]');
+          if (m) m.setAttribute("content", mode);
+        } catch (e) {}
+      })();
+    </script>
+
+    <title>TradingJournal — Self-Hosted Trading Journal, Quant Risk &amp; AI Coaching</title>
+    <meta
+      name="description"
+      content="Open-source, self-hosted trading journal for stocks, ETFs, and sovereign bonds. Quantitative risk metrics (Sharpe, PSR, VaR, Ledoit-Wolf), unified PnL calendar, and multi-agent AI coaching."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TradingJournal — Engineered for Discipline &amp; Edge" />
+    <meta
+      property="og:description"
+      content="Self-hosted trading journal with multi-asset portfolio tracking, fixed-income YTM, quantitative risk engine, and multi-agent AI coaching."
+    />
+    <meta property="og:image" content="https://tosolini.github.io/tradingjournal/assets/screenshots/desktop/dashboard.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="assets/brand/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- ── Sticky Header ──────────────────────────────────────────────── -->
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="TradingJournal home">
+          <img src="assets/brand/bull_vect.svg" alt="" width="28" height="28" />
+          <span>TradingJournal</span>
+          <span class="version-pill tabular" data-version>v0.3.6</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <a class="nav-link" href="#features">Features</a>
+          <a class="nav-link" href="#showcase">Showcase</a>
+          <a class="nav-link" href="#ai-quant">AI &amp; Quant</a>
+          <a class="nav-link" href="#quick-start">Quick Start</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            id="theme-toggle"
+            class="icon-btn"
+            type="button"
+            aria-label="Switch to light theme"
+            title="Switch to light theme"
+          >
+            <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+
+          <a
+            class="icon-btn desktop-only"
+            href="https://github.com/tosolini/tradingjournal"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub repository"
+            title="GitHub repository"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+              <path d="M9 18c-4.51 2-5-2-7-2" />
+            </svg>
+          </a>
+
+          <a class="btn btn-primary btn-sm desktop-only" href="#quick-start">Self-Host</a>
+
+          <button
+            id="menu-open"
+            class="icon-btn mobile-only"
+            type="button"
+            aria-label="Open menu"
+            aria-controls="mobile-drawer"
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Mobile Navigation Drawer ──────────────────────────────────── -->
+    <dialog id="mobile-drawer" class="mobile-drawer" closedby="any" aria-labelledby="drawer-title">
+      <div class="drawer-header">
+        <span id="drawer-title" class="brand">
+          <img src="assets/brand/bull_vect.svg" alt="" width="24" height="24" />
+          <span>TradingJournal</span>
+        </span>
+        <button id="menu-close" class="icon-btn" type="button" aria-label="Close menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <nav class="drawer-nav" aria-label="Mobile navigation">
+        <a href="#features">Features</a>
+        <a href="#showcase">Showcase</a>
+        <a href="#ai-quant">AI &amp; Quant</a>
+        <a href="#quick-start">Quick Start</a>
+      </nav>
+      <div class="drawer-cta">
+        <a class="btn btn-primary" href="#quick-start">Run with Docker</a>
+        <a class="btn btn-secondary" href="https://github.com/tosolini/tradingjournal" target="_blank" rel="noopener noreferrer">
+          View on GitHub
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/tosolini/tradingjournal/tree/main/frontend/src/docs/en" target="_blank" rel="noopener noreferrer">
+          Read In-App Docs
+        </a>
+      </div>
+    </dialog>
+
+    <!-- ── Main Content ──────────────────────────────────────────────── -->
+    <main id="main">
+      <!-- 1. Hero -->
+      <section id="top" class="hero">
+        <div class="container">
+          <div class="hero-copy">
+            <div class="hero-badge hero-enter">
+              <span class="hero-badge-dot" aria-hidden="true"></span>
+              <span>Open Source · MIT · Self-Hosted <span class="tabular" data-version>v0.3.6</span></span>
+            </div>
+            <h1 class="hero-title hero-enter delay-1">
+              Your trading journal,<br />
+              <span class="hero-gradient">engineered for discipline and edge.</span>
+            </h1>
+            <p class="hero-subtitle hero-enter delay-2">
+              Track stocks, ETFs, and sovereign bonds with fee- and tax-aware accounting, inspect
+              quantitative risk metrics, and challenge every thesis with multi-agent AI coaching —
+              100% private on your own infrastructure.
+            </p>
+            <div class="hero-actions hero-enter delay-3">
+              <a class="btn btn-primary" href="#quick-start">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+                </svg>
+                <span>Quick Start with Docker</span>
+              </a>
+              <a class="btn btn-secondary" href="#showcase">Explore Screenshots</a>
+              <a class="btn btn-ghost" href="https://github.com/tosolini/tradingjournal" target="_blank" rel="noopener noreferrer">
+                GitHub
+              </a>
+            </div>
+          </div>
+
+          <div class="hero-stage hero-enter delay-3">
+            <button
+              id="hero-zoom-btn"
+              class="showcase-frame-btn"
+              type="button"
+              aria-label="Inspect full-resolution dashboard screenshot"
+            >
+              <div class="browser-frame">
+                <div class="browser-chrome" aria-hidden="true">
+                  <div class="browser-dots"><span></span><span></span><span></span></div>
+                  <div class="browser-url">localhost:15173 — TradingJournal Dashboard</div>
+                </div>
+                <img
+                  src="assets/screenshots/desktop/dashboard.webp"
+                  alt="TradingJournal Dashboard in English showing KPIs, equity curve, periodic PnL bars, and quantitative risk edge"
+                  width="1440"
+                  height="900"
+                  fetchpriority="high"
+                />
+              </div>
+              <span class="zoom-hint" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+                Click to zoom
+              </span>
+            </button>
+
+            <div class="hero-mobile-float" aria-hidden="true">
+              <div class="phone-frame">
+                <img
+                  src="assets/screenshots/mobile/dashboard-mobile.webp"
+                  alt=""
+                  width="780"
+                  height="1688"
+                  fetchpriority="low"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Proof Strip -->
+      <section class="proof-section" aria-label="Key capabilities">
+        <div class="container">
+          <div id="proof-grid" class="proof-grid"></div>
+        </div>
+      </section>
+
+      <!-- 3. Feature Bento Grid -->
+      <section id="features">
+        <div class="container">
+          <header class="section-header reveal">
+            <span class="section-eyebrow">Capabilities</span>
+            <h2 class="section-title">Everything a serious retail trader needs — in one private workspace.</h2>
+            <p class="section-subtitle">
+              Built with FastAPI, React, TypeScript, and PostgreSQL. No subscriptions, no broker
+              credential sharing, no black-box cloud analytics.
+            </p>
+          </header>
+          <div id="features-grid" class="features-grid"></div>
+        </div>
+      </section>
+
+      <!-- 4. Interactive Product Showcase -->
+      <section id="showcase">
+        <div class="container">
+          <header class="section-header reveal">
+            <span class="section-eyebrow">Product Tour</span>
+            <h2 class="section-title">See the actual app on desktop and mobile.</h2>
+            <p class="section-subtitle">
+              Every screenshot below was captured directly from the running TradingJournal dev stack
+              in English using realistic demo data.
+            </p>
+          </header>
+
+          <div class="showcase-toolbar">
+            <div class="tablist-wrap">
+              <div id="showcase-tablist" class="tablist" role="tablist" aria-label="Application screens">
+                <span id="showcase-tab-indicator" class="tab-indicator" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="viewport-toggle" role="group" aria-label="Screenshot viewport">
+              <button id="vp-desktop" class="vp-btn" type="button" aria-pressed="true">Desktop</button>
+              <button id="vp-mobile" class="vp-btn" type="button" aria-pressed="false">Mobile</button>
+            </div>
+          </div>
+
+          <div id="showcase-panel" class="card card-hairline showcase-stage reveal" role="tabpanel">
+            <button
+              id="showcase-zoom-btn"
+              class="showcase-frame-btn"
+              type="button"
+              aria-label="Open screenshot in full-size lightbox"
+            >
+              <div id="showcase-visual"></div>
+              <span class="zoom-hint" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+                Expand
+              </span>
+            </button>
+            <div class="showcase-meta">
+              <h3>
+                <span id="showcase-title"></span>
+                <span id="showcase-route" class="route-badge"></span>
+              </h3>
+              <p id="showcase-caption"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. AI Multi-Agent & Quant Architecture -->
+      <section id="ai-quant">
+        <div class="container">
+          <header class="section-header reveal">
+            <span class="section-eyebrow">AI &amp; Quantitative Engine</span>
+            <h2 class="section-title">Dialectical multi-agent research meets institutional risk math.</h2>
+            <p class="section-subtitle">
+              Specialists run in parallel using an in-process <code>numpy</code>/<code>scipy</code>
+              regime engine before entering a Bull vs Bear debate — finishing with a candid Personal
+              Trading Coach review.
+            </p>
+          </header>
+
+          <div class="card card-hairline arch-card reveal">
+            <div class="pipeline" aria-label="Multi-agent AI analysis pipeline">
+              <div class="pipeline-node">
+                <strong>Market Spot, 2y OHLCV &amp; Journal Context</strong>
+                <span>Quotes, multiples, bond schedule, open position &amp; execution history</span>
+              </div>
+              <div class="pipeline-arrow" aria-hidden="true">↓</div>
+              <div class="pipeline-row cols-3">
+                <div class="pipeline-node accent-teal">
+                  <strong>Technical Analyst</strong>
+                  <span>SMA, RSI, MACD, Bollinger, ATR &amp; GARCH(1,1) vol forecast</span>
+                </div>
+                <div class="pipeline-node accent-blue">
+                  <strong>Fundamental / Bond</strong>
+                  <span>Valuation multiples, margins, consensus or YTM &amp; duration</span>
+                </div>
+                <div class="pipeline-node accent-indigo">
+                  <strong>Cyclical &amp; Regime</strong>
+                  <span>Hurst/FFT, 2-State Gaussian HMM, ADF &amp; Half-Life</span>
+                </div>
+              </div>
+              <div class="pipeline-arrow" aria-hidden="true">↓</div>
+              <div class="pipeline-node accent-blue">
+                <strong>Adversarial Debate · Bull vs Bear Researchers</strong>
+                <span>Stress-tests catalysts, overbought risk, valuation &amp; macro headwinds</span>
+              </div>
+              <div class="pipeline-arrow" aria-hidden="true">↓</div>
+              <div class="pipeline-row cols-3">
+                <div class="pipeline-node pipeline-span-2">
+                  <strong>Lead Researcher Synthesis</strong>
+                  <span>Balanced investment thesis uniting technical, fundamental &amp; cyclical signals</span>
+                </div>
+                <div class="pipeline-node accent-teal">
+                  <strong>Personal Trading Coach</strong>
+                  <span>1–10 score, bias alerts &amp; 1-click Scouting Idea or Daily Note</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="providers-bar">
+              <p class="providers-label">Configure your preferred LLM right from Settings — zero restarts</p>
+              <div id="providers-grid" class="providers-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Quick Start -->
+      <section id="quick-start">
+        <div class="container">
+          <header class="section-header reveal">
+            <span class="section-eyebrow">Self-Host</span>
+            <h2 class="section-title">Up and running with Docker in under two minutes.</h2>
+            <p class="section-subtitle">
+              Pre-built multi-arch images (<code>linux/amd64</code> &amp; <code>linux/arm64</code>)
+              are published to GitHub Container Registry.
+            </p>
+          </header>
+
+          <div class="steps-grid">
+            <article class="card card-hairline step-card reveal">
+              <span class="step-num tabular">1</span>
+              <h3>Prepare environment</h3>
+              <p>Copy the template and generate a strong <code>JWT_SECRET_KEY</code> and admin password.</p>
+              <div class="code-block">
+                <pre id="cmd-env">cp .env.example .env
+openssl rand -hex 32</pre>
+                <button class="copy-btn" type="button" data-copy-target="cmd-env">Copy</button>
+              </div>
+            </article>
+
+            <article class="card card-hairline step-card reveal">
+              <span class="step-num tabular">2</span>
+              <h3>Start the stack</h3>
+              <p>Pull PostgreSQL, backend, and nginx frontend images. Migrations run automatically.</p>
+              <div class="code-block">
+                <pre id="cmd-up">docker compose -f docker-compose.prod.yml up -d</pre>
+                <button class="copy-btn" type="button" data-copy-target="cmd-up">Copy</button>
+              </div>
+            </article>
+
+            <article class="card card-hairline step-card reveal">
+              <span class="step-num tabular">3</span>
+              <h3>Open &amp; customize</h3>
+              <p>Sign in, configure your broker, import tickers, and explore the built-in EN/IT manual.</p>
+              <div class="code-block">
+                <pre id="cmd-url">http://localhost:15173</pre>
+                <button class="copy-btn" type="button" data-copy-target="cmd-url">Copy</button>
+              </div>
+            </article>
+          </div>
+
+          <details class="compose-details reveal">
+            <summary>
+              <span>View full <code>docker-compose.prod.yml</code> &amp; image tags</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div class="compose-details-body">
+              <div class="code-block">
+                <pre id="cmd-compose">name: tradingjournal
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+  backend:
+    image: ghcr.io/tosolini/tradingjournal/backend:main
+    env_file: .env
+    depends_on: [db]
+    ports: ["127.0.0.1:18000:8000"]
+    volumes: [media_data:/app/media]
+  frontend:
+    image: ghcr.io/tosolini/tradingjournal/frontend:main
+    depends_on: [backend]
+    ports: ["127.0.0.1:15173:80"]
+volumes:
+  db_data:
+  media_data:</pre>
+                <button class="copy-btn" type="button" data-copy-target="cmd-compose">Copy</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="callout-row reveal">
+            <div class="notice-card">
+              <strong>Looking for the full user guide?</strong>
+              <p>
+                TradingJournal ships with an interactive EN/IT manual right inside the app
+                (<code>/help</code>), covering every screen from setup to fixed-income YTM and AI
+                analysis. You can also browse the
+                <a href="https://github.com/tosolini/tradingjournal/tree/main/frontend/src/docs/en" target="_blank" rel="noopener noreferrer">
+                  English docs on GitHub →
+                </a>
+              </p>
+            </div>
+            <div class="notice-card warning">
+              <strong>Local / Private Network MVP</strong>
+              <p>
+                This project is built for personal self-hosted use on localhost or private LANs.
+                In production mode, the backend enforces strong JWT secrets and admin passwords.
+                Read the full security notes in the
+                <a href="https://github.com/tosolini/tradingjournal#readme" target="_blank" rel="noopener noreferrer">
+                  README →
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ── Footer ────────────────────────────────────────────────────── -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand-col">
+          <a class="brand" href="#top">
+            <img src="assets/brand/bull_vect.svg" alt="" width="24" height="24" loading="lazy" />
+            <span>TradingJournal</span>
+            <span class="version-pill tabular" data-version>v0.3.6</span>
+          </a>
+          <p>
+            Open-source personal trading journal released under the MIT License.
+            © <span id="footer-year">2026</span> Walter Tosolini.
+          </p>
+        </div>
+
+        <div class="footer-meta">
+          <nav class="footer-links" aria-label="Footer links">
+            <a class="footer-link" href="https://github.com/tosolini/tradingjournal" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a class="footer-link" href="https://github.com/tosolini/tradingjournal/tree/main/frontend/src/docs/en" target="_blank" rel="noopener noreferrer">Docs (EN)</a>
+            <a class="footer-link" href="https://github.com/tosolini/tradingjournal/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+            <a class="footer-link" href="https://www.tosolini.info" target="_blank" rel="noopener noreferrer">tosolini.info</a>
+            <a class="footer-link" href="https://www.linkedin.com/in/waltertosolini/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </nav>
+
+          <a class="dev-credit" href="https://www.tosolini.info" target="_blank" rel="noopener noreferrer">
+            <span>Created by</span>
+            <img class="dev-logo-for-dark" src="assets/brand/tosolini-logo-light.png" alt="Walter Tosolini" />
+            <img class="dev-logo-for-light" src="assets/brand/tosolini-logo-dark.png" alt="Walter Tosolini" />
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ── Screenshot Lightbox <dialog> ──────────────────────────────── -->
+    <dialog id="lightbox" class="lightbox" closedby="any" aria-labelledby="lightbox-title">
+      <div class="lightbox-header">
+        <h2 id="lightbox-title" class="lightbox-title">Screenshot Preview</h2>
+        <button id="lightbox-close" class="icon-btn" type="button" aria-label="Close preview" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" alt="" />
+      </div>
+      <div class="lightbox-footer">
+        <span id="lightbox-caption"></span>
+        <div class="lightbox-controls">
+          <button id="lightbox-prev" class="btn btn-secondary btn-sm" type="button" aria-label="Previous screenshot">← Prev</button>
+          <button id="lightbox-next" class="btn btn-secondary btn-sm" type="button" aria-label="Next screenshot">Next →</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="site-content.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>
