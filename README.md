@@ -1,4 +1,4 @@
-![Logo](screen/tjlogo.png)
+![Logo](docs/assets/brand/tjlogo.png)
 
 #
 
@@ -271,41 +271,43 @@ Always change these values outside local development. In `production` mode the b
 
 Authentication entry point for local users.
 
-![Login screen](screen/01-login.jpeg)
-
 ### 2. Dashboard
 
 Complete operational summary: hero KPIs (including Current Week PnL and realized P&L from portfolio exits), equity curve, periodic bar chart (Monthly & Weekly PnL), Expectancy & Edge metrics, Best vs Worst Trade comparison, asset allocation, capital composition donut and top trades.
 
-![Dashboard screen](screen/02-dashboard.jpeg)
+![Dashboard screen](docs/assets/screenshots/desktop/dashboard.webp)
 
 ### 3. Calendar
 
 Unified trading calendar with color-coded daily PnL badges, weekly summary column (Weekly PnL & W/L ratio), monthly KPI banner, daily notes previews, latest executions, day-detail drawer, and the markets Gantt tab.
 
-![Calendar screen](screen/03-calendar.jpeg)
+![Calendar screen](docs/assets/screenshots/desktop/calendar.webp)
 
 ### 4. Notes
 
 Daily notes workspace with rich-text editor, trading discipline checklist tags, mood presets, market condition tags, filters, and note management.
 
-![Notes screen](screen/04-notes.jpeg)
+![Notes screen](docs/assets/screenshots/desktop/notes-journal.webp)
 
 ### 5. Trade detail
 
 Detailed trade view with TP/SL projections, fee-aware net values, current market data, executions, close form, chart/technical tabs and images.
 
-![Trade detail screen](screen/05-trade-detail.jpeg)
+![Trade detail screen](docs/assets/screenshots/desktop/trade-detail.webp)
 
 ### 6. Trades list
 
 Trade list with pagination, date presets, outcome filters, status filter, toggleable columns, quick actions (view, edit, images, quick close, delete) and recent executions.
 
-![Trades list screen](screen/06-trade-list.jpeg)
+![Trades list screen](docs/assets/screenshots/desktop/trades-list.webp)
 
 ### 7. Portfolio & exits
+![Portfolio](docs/assets/screenshots/desktop/portfolio-bonds.webp)
 
 Portfolio detail now aggregates all tranches of the same asset/account, shows the tranche breakdown, and lets you record full or partial market sales, natural maturity redemptions and early issuer redemptions. Each exit stores realized capital gain/interest, fees, estimated taxes, CUM handling and cash-ledger entries, with undo support and a dedicated **Recorded exits** tab. Automatic maturity recording can be enabled in Settings → Portfolio.
+
+### 8. AI Analysis
+![AI Analysis](docs/assets/screenshots/desktop/ai-analysis.webp)
 
 > Portfolio, Performance, Accounts (with cash ledger) and the data export/import live under their sidebar sections — see the in-app **Help** manual for the full guide.
 
